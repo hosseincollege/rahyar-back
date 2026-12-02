@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from '../core/prisma/prisma.module';
+import { PrismaModule } from '../../core/prisma/prisma.module';
 import { BusinessTripsController } from './business-trips.controller';
 import { BusinessTripsService } from './business-trips.service';
 

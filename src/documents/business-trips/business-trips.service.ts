@@ -3,8 +3,8 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { PrismaService } from '../core/prisma/prisma.service';
-import type { AuthenticatedUser } from '../core/auth/jwt.strategy';
+import { PrismaService } from '../../core/prisma/prisma.service';
+import type { AuthenticatedUser } from '../../core/auth/jwt.strategy';
 import { CreateBusinessTripDto } from './create-business-trip.dto';
 
 @Injectable()

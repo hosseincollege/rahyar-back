@@ -1,5 +1,11 @@
 # Rahyar deployment and database setup
 
+## Default: Windows server
+
+Unless the user explicitly requests local development or Vercel, deploy requested Rahyar changes to the Windows server used by the user. Caddy routes `rahyar-erp.ir` to the frontend on port `3115` and `api.rahyar-erp.ir` to this API on port `3116`. The server runs built output from these project checkouts; a GitHub push alone does not rebuild or restart either service.
+
+For backend code changes, build to an isolated staging directory, then swap it with `dist` only after the current API process is stopped and retain the previous output in `dist-backups/`. Restart the Rahyar API process on port `3116` and verify the affected behavior through the public site or API. Keep the existing database and migration history intact. The startup helper `C:\projects\start-erp-server.ps1` only starts services when their ports are free; it does not deploy or restart an already-running API. See the frontend project's [shared server workflow](../rahyar-front/agents/shared/server-workflow.md) for the full project-wide procedure.
+
 ## Local PostgreSQL
 
 1. Create a PostgreSQL database named `rahyar_dev` using pgAdmin or `createdb`.
@@ -8,7 +14,7 @@
 4. Run `npm run db:push` to create/update tables from `prisma/schema`.
 5. Start the API with `npm run start:dev` (port `3016`) and the frontend with `npm run dev` (port `3015`).
 
-## Vercel
+## Vercel (separate target; only when explicitly requested)
 
 The frontend deployment is `https://rahyar-front.vercel.app` and its API is `https://rahyar-back-piuy.vercel.app`.
 

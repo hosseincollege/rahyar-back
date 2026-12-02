@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./.stage-settings",
+    "incremental": false
+  },
+  "files": ["src/development/test-data/settings.ts"],
+  "include": []
+}

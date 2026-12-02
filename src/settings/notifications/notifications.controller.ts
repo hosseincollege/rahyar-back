@@ -9,10 +9,10 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser } from '../core/auth/decorators/current-user.decorator';
-import { JwtAuthGuard } from '../core/auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../core/auth/guards/roles.guard';
-import type { AuthenticatedUser } from '../core/auth/jwt.strategy';
+import { CurrentUser } from '../../core/auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../../core/auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../../core/auth/guards/roles.guard';
+import type { AuthenticatedUser } from '../../core/auth/jwt.strategy';
 import { NotificationsService } from './notifications.service';
 import {
   AnnouncementReactionDto,

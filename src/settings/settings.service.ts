@@ -424,7 +424,7 @@ export class SettingsService {
 
   /** آمار بازدیدکنندگان بر اساس روزهای تقویمی تهران و حضور در پنج دقیقه اخیر. */
   async getPublicStats() {
-    if (!this.isVercelRuntime())
+    if (!this.isVisitorTrackingEnabled())
       return {
         enabled: false,
         daily: 0,
@@ -494,9 +494,10 @@ export class SettingsService {
     };
   }
 
-  private isVercelRuntime() {
+  private isVisitorTrackingEnabled() {
     return (
-      process.env.VERCEL === '1' && process.env.VERCEL_ENV !== 'development'
+      process.env.VERCEL_ENV !== 'development' &&
+      (process.env.VERCEL === '1' || process.env.PORT === '3116')
     );
   }
 
@@ -504,7 +505,7 @@ export class SettingsService {
    * ثبت بازدید کاربر با IP
    */
   async trackVisit(ipAddress: string, userAgent?: string) {
-    if (!this.isVercelRuntime()) return { success: true, enabled: false };
+    if (!this.isVisitorTrackingEnabled()) return { success: true, enabled: false };
     const normalizedIpAddress = ipAddress.slice(0, 100);
     const now = new Date();
     const { year, month, day } = zonedDateParts(now);
@@ -546,7 +547,7 @@ export class SettingsService {
       event?: 'ENTER' | 'HEARTBEAT' | 'EXIT';
     },
   ) {
-    if (!this.isVercelRuntime()) return { success: true, enabled: false };
+    if (!this.isVisitorTrackingEnabled()) return { success: true, enabled: false };
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
         visitorId,
@@ -817,7 +818,8 @@ export class SettingsService {
     const isOrganizationAdmin = membership.roles.some(({ role }) =>
       ['ADMIN', 'SUPER_ADMIN'].includes(role.key.toUpperCase()),
     );
-    const canEdit = isOwner || permissions.has('settings.write');
+    const canEdit =
+      isOwner || isOrganizationAdmin || permissions.has('settings.write');
     const canView = canEdit || permissions.has('settings.read');
     const canManageRahcom = isOwner || isOrganizationAdmin;
     const canManageUsers = canManageRahcom || permissions.has('users.write');
@@ -1424,7 +1426,12 @@ export class SettingsService {
   }
 
   private async listUsers(organizationId: string) {
-    const users = await this.prisma.user.findMany({
+    const [organization, users] = await Promise.all([
+      this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { ownerId: true },
+      }),
+      this.prisma.user.findMany({
       where: {
         memberships: {
           some: {
@@ -1445,7 +1452,8 @@ export class SettingsService {
         },
       },
       orderBy: { createdAt: 'desc' },
-    });
+      }),
+    ]);
 
     const userIds = users.map((u) => u.id);
     const employeeProfiles = await this.prisma.employee.findMany({
@@ -1472,6 +1480,7 @@ export class SettingsService {
 
       return {
         id: u.id,
+        isOrganizationOwner: u.id === organization?.ownerId,
         username: u.username,
         name: fullName,
         firstName: u.firstName,
@@ -2145,6 +2154,50 @@ export class SettingsService {
           metadata: { username: membership.user.username },
         },
       });
+    });
+
+    return this.listUsers(organizationId);
+  }
+
+  async removeAllOrganizationUsers(
+    organizationId: string,
+    actor: AuthenticatedUser,
+  ) {
+    const access = await this.getOrganizationAccess(organizationId, actor);
+    if (!access.canManageUsers) throw new ForbiddenException();
+
+    await this.prisma.$transaction(async (tx) => {
+      const organization = await tx.organization.findUnique({
+        where: { id: organizationId },
+        select: { ownerId: true },
+      });
+      if (!organization) throw new NotFoundException();
+      if (organization.ownerId !== actor.id) throw new ForbiddenException();
+
+      const memberships = await tx.organizationMember.findMany({
+        where: { organizationId, userId: { not: organization.ownerId } },
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { username: true } },
+        },
+      });
+
+      if (memberships.length) {
+        await tx.organizationMember.deleteMany({
+          where: { id: { in: memberships.map(({ id }) => id) } },
+        });
+        await tx.auditLog.createMany({
+          data: memberships.map((membership) => ({
+            organizationId,
+            userId: actor.id,
+            action: AuditAction.DELETE,
+            entity: 'ORGANIZATION_MEMBER',
+            entityId: membership.userId,
+            metadata: { username: membership.user.username },
+          })),
+        });
+      }
     });
 
     return this.listUsers(organizationId);

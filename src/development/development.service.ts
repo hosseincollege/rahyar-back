@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { BackupService, type BackupMode, type BackupModuleKey } from '../core/backups/backups.service';
 import type { AuthenticatedUser } from '../core/auth/jwt.strategy';
 import { PrismaService } from '../core/prisma/prisma.service';
 import {
@@ -23,11 +24,13 @@ export class DevelopmentService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly backupService: BackupService,
   ) {}
 
   private siteVisitsAvailable() {
     return (
-      process.env.VERCEL === '1' && process.env.VERCEL_ENV !== 'development'
+      process.env.VERCEL_ENV !== 'development' &&
+      (process.env.VERCEL === '1' || process.env.PORT === '3116')
     );
   }
 
@@ -630,6 +633,29 @@ export class DevelopmentService {
         organizationId,
       }),
     };
+  }
+
+  async getBackups(actor: AuthenticatedUser) {
+    const { organizationId } = await this.requireAdministrator(actor);
+    return this.backupService.getOverview(organizationId);
+  }
+
+  async updateBackupMode(actor: AuthenticatedUser, mode: BackupMode) {
+    const { organizationId } = await this.requireAdministrator(actor);
+    return this.backupService.setMode(organizationId, mode);
+  }
+
+  async createBackup(actor: AuthenticatedUser) {
+    const { organizationId } = await this.requireAdministrator(actor);
+    return this.backupService.createManualBackup(organizationId);
+  }
+
+  async downloadBackup(actor: AuthenticatedUser, moduleValue: string) {
+    const { organizationId } = await this.requireAdministrator(actor);
+    if (!['electricity', 'inventory', 'invoices'].includes(moduleValue)) {
+      throw new BadRequestException('Invalid backup module.');
+    }
+    return this.backupService.downloadLatest(organizationId, moduleValue as BackupModuleKey);
   }
 
   private async requireAdministrator(

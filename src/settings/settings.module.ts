@@ -3,7 +3,7 @@
 
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../core/prisma/prisma.module';
-import { NotificationsModule } from '../notifications/notifications.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { ProjectsModule } from './projects/projects.module';
 import { SettingsController } from './settings.controller';
 import { SettingsService } from './settings.service';

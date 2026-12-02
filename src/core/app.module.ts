@@ -12,7 +12,8 @@ import { PrismaModule } from './prisma/prisma.module';
 import { SetupModule } from './setup/setup.module';
 import { SettingsModule } from '../settings/settings.module';
 import { RahcomModule } from '../rahcom/rahcom.module';
-import { BusinessTripsModule } from '../business-trips/business-trips.module';
+import { BusinessTripsModule } from '../documents/business-trips/business-trips.module';
+import { WorkflowsModule } from '../documents/workflows/workflows.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { BusinessTripsModule } from '../business-trips/business-trips.module';
     DevelopmentModule,
     RahcomModule,
     BusinessTripsModule,
+    WorkflowsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

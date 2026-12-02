@@ -6,9 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { Prisma } from '@prisma/client';
+import { BackupService } from '../core/backups/backups.service';
 import { PrismaService } from '../core/prisma/prisma.service';
 import type { AuthenticatedUser } from '../core/auth/jwt.strategy';
 import type {
@@ -376,7 +377,80 @@ const initialIsfahanInvoiceRows = [
     'درخواست‌های کلی اعلام فاکتور ۳۰ و ۲۰ میلیون تومانی در گروه هست؛ پیام‌ها ارتباط قطعی این مبلغ‌ها را با شماره سند مشخص نمی‌کنند.',
     '۳۰ آبان و ۱ آذر',
   ],
+  [
+    '1376',
+    '405/02/04',
+    '\u062e\u062f\u0645\u0627\u062a \u062c\u0631\u062b\u0642\u06cc\u0644\u061b \u0645\u0631\u0627\u062c\u0639\u0647 \u0628\u0647 \u0633\u0627\u0645\u0627\u0646\u0647 065E13001',
+    '065E13001',
+    '80000000',
+    '\u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc',
+    '',
+    '\u062f\u0631\u062e\u0648\u0627\u0633\u062a \u062a\u0623\u06cc\u06cc\u062f \u0648 \u067e\u0631\u062f\u0627\u062e\u062a\u061b \u0646\u062a\u06cc\u062c\u0647 \u0646\u0647\u0627\u06cc\u06cc \u0645\u0634\u062e\u0635 \u0646\u06cc\u0633\u062a',
+    '\u0631\u0642\u0645 \u062f\u0633\u062a\u200c\u0646\u0648\u06cc\u0633 \u0633\u0646\u062f 1376 \u0627\u0633\u062a\u061b \u0634\u0645\u0627\u0631\u0647 \u0686\u0627\u067e\u06cc \u0641\u0631\u0645 1822 \u0648 \u0646\u0627\u0645 \u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc \u062f\u0631 \u062e\u0648\u062f \u0641\u0627\u06a9\u062a\u0648\u0631 \u062f\u06cc\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.',
+    '',
+  ],
+  [
+    '1377',
+    '405/02/08',
+    '\u06a9\u0631\u0627\u06cc\u0647 \u062c\u0631\u062b\u0642\u06cc\u0644 \u0628\u0631\u0627\u06cc \u0646\u0635\u0628 \u067e\u0646\u0644 \u062e\u0648\u0631\u0634\u06cc\u062f\u06cc',
+    '586N13204',
+    '160000000',
+    '\u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc',
+    '',
+    '\u0648\u0636\u0639\u06cc\u062a \u067e\u0631\u062f\u0627\u062e\u062a \u0645\u0634\u062e\u0635 \u0646\u06cc\u0633\u062a',
+    '\u0631\u0642\u0645 \u062f\u0633\u062a\u200c\u0646\u0648\u06cc\u0633 \u0633\u0646\u062f 1377 \u0627\u0633\u062a\u061b \u0634\u0645\u0627\u0631\u0647 \u0686\u0627\u067e\u06cc \u0641\u0631\u0645 1823 \u0648 \u0646\u0627\u0645 \u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc \u062f\u0631 \u062e\u0648\u062f \u0641\u0627\u06a9\u062a\u0648\u0631 \u062f\u06cc\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.',
+    '',
+  ],
+  [
+    '1378',
+    '405/02/08',
+    '\u0646\u0635\u0628 \u062a\u062c\u0647\u06cc\u0632\u0627\u062a \u0633\u0627\u0645\u0627\u0646\u0647 586N13203',
+    '586N13203',
+    '90000000',
+    '\u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc',
+    '',
+    '\u0648\u0636\u0639\u06cc\u062a \u067e\u0631\u062f\u0627\u062e\u062a \u0645\u0634\u062e\u0635 \u0646\u06cc\u0633\u062a',
+    '\u0631\u0642\u0645 \u062f\u0633\u062a\u200c\u0646\u0648\u06cc\u0633 \u0633\u0646\u062f 1378 \u0627\u0633\u062a\u061b \u0634\u0645\u0627\u0631\u0647 \u0686\u0627\u067e\u06cc \u0641\u0631\u0645 1824 \u0648 \u0646\u0627\u0645 \u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc \u062f\u0631 \u062e\u0648\u062f \u0641\u0627\u06a9\u062a\u0648\u0631 \u062f\u06cc\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.',
+    '',
+  ],
 ];
+
+function normalizeInvoiceDocumentDate(value: string) {
+  const normalized = value.trim().replace(/[\u06f0-\u06f9\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) >= 0x06f0 ? digit.charCodeAt(0) - 0x06f0 : digit.charCodeAt(0) - 0x0660));
+  const compact = normalized.match(/^(\d{3,4})\s*\/\s*(\d{4})$/);
+  const separated = normalized.match(/^(\d{3,4})\s*[\/-]\s*(\d{1,2})\s*[\/-]\s*(\d{1,2})$/);
+  const parts = compact ? [compact[1], compact[2].slice(0, 2), compact[2].slice(2)] : separated?.slice(1);
+  if (parts && Number(parts[0]) >= 1900 && Number(parts[0]) <= 2100) {
+    const sourceDate = `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+    const date = new Date(`${sourceDate}T12:00:00Z`);
+    if (!Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === sourceDate) {
+      const dateParts = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+      const values = Object.fromEntries(dateParts.map(({ type, value: part }) => [type, part]));
+      return `${values.year}/${values.month}/${values.day}`;
+    }
+  }
+  if (parts) {
+    const year = parts[0].length === 3 ? `1${parts[0]}` : parts[0];
+    return `${year}/${parts[1].padStart(2, '0')}/${parts[2].padStart(2, '0')}`;
+  }
+  const iso = normalized.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+  if (iso && Number(iso[1]) >= 1900 && Number(iso[1]) <= 2100) {
+    const sourceDate = `${iso[1]}-${iso[2]}-${iso[3]}`;
+    const date = new Date(`${sourceDate}T12:00:00Z`);
+    if (!Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === sourceDate) {
+      const dateParts = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+      const values = Object.fromEntries(dateParts.map(({ type, value: part }) => [type, part]));
+      return `${values.year}/${values.month}/${values.day}`;
+    }
+  }
+  return value;
+}
+
+function normalizeInvoiceDocumentDates(headers: string[], rows: string[][]) {
+  const dateIndex = headers.findIndex((header) => header.includes('تاریخ سند'));
+  if (dateIndex < 0) return rows;
+  return rows.map((row) => row.map((cell, index) => index === dateIndex ? normalizeInvoiceDocumentDate(cell) : cell));
+}
 
 function cellText(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -401,6 +475,62 @@ function normalizeBillHeader(value: string): string {
     .replace(/[\u064a\u0649]/g, '\u06cc')
     .replace(/\u0643/g, '\u06a9')
     .replace(/[\s\u200c\u200f/\\_-]/g, '');
+}
+
+function missionHeaderIndex(headers: string[], aliases: string[]): number {
+  const wanted = aliases.map(normalizeBillHeader);
+  return headers.findIndex((header) => wanted.includes(normalizeBillHeader(header)));
+}
+
+function canonicalMissionPerson(value: string): string {
+  const key = normalizeBillHeader(value);
+  if (key === normalizeBillHeader('حسین مهرزادی منش')) return 'حسین مهزادی منش';
+  return value.trim();
+}
+
+function splitMissionPeople(value: string): string[] {
+  return value.split(/[،,؛;+\.\n]+/).map((item) => canonicalMissionPerson(item)).filter(Boolean);
+}
+
+function normalizeMissionRows(headers: string[], rows: string[][]): { headers: string[]; rows: string[][] } {
+  const resultHeaders = [...headers];
+  const primaryIndex = missionHeaderIndex(resultHeaders, ['کاربر', 'همکار', 'نام همکار', 'نام نفرات مراجعه کننده', 'مامور', 'مأمور']);
+  if (primaryIndex < 0) return { headers: resultHeaders, rows: rows.map((row) => [...row]) };
+  let companionsIndex = missionHeaderIndex(resultHeaders, ['نفرات همراه', 'کاربران', 'همراه', 'همراهان']);
+  if (companionsIndex < 0) {
+    companionsIndex = resultHeaders.length;
+    resultHeaders.push('نفرات همراه');
+  }
+  const normalizedRows = rows.map((source) => {
+    const row = Array.from({ length: resultHeaders.length }, (_, index) => source[index] ?? '');
+    const primaryPeople = splitMissionPeople(row[primaryIndex]);
+    const companionPeople = splitMissionPeople(row[companionsIndex]);
+    const allPeople = [...primaryPeople, ...companionPeople];
+    const distinct = allPeople.filter((name, index) => allPeople.findIndex((item) => normalizeBillHeader(item) === normalizeBillHeader(name)) === index);
+    row[primaryIndex] = distinct[0] ?? '';
+    row[companionsIndex] = distinct.slice(1).join('، ');
+    return row;
+  });
+  return { headers: resultHeaders, rows: normalizedRows };
+}
+
+function missionPersonDayCounts(headers: string[], rows: string[][]): Map<string, number> {
+  const dateAliases = ['تاریخ رفت', 'تاریخ ماموریت', 'تاریخ مأموریت', 'تاریخ شروع ماموریت', 'تاریخ شروع مأموریت', 'شروع ماموریت', 'شروع مأموریت', 'تاریخ'];
+  const dateIndex = missionHeaderIndex(headers, dateAliases);
+  const primaryIndex = missionHeaderIndex(headers, ['کاربر', 'همکار', 'نام همکار', 'نام نفرات مراجعه کننده', 'مامور', 'مأمور']);
+  const companionsIndex = missionHeaderIndex(headers, ['نفرات همراه', 'کاربران', 'همراه', 'همراهان']);
+  const counts = new Map<string, number>();
+  if (dateIndex < 0 || primaryIndex < 0) return counts;
+  for (const row of rows) {
+    const date = (row[dateIndex] ?? '').replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660)).trim();
+    if (!/\d{4}[/-]\d{1,2}[/-]\d{1,2}/.test(date)) continue;
+    const people = [...splitMissionPeople(row[primaryIndex] ?? ''), ...(companionsIndex < 0 ? [] : splitMissionPeople(row[companionsIndex] ?? ''))];
+    for (const person of new Set(people.map(normalizeBillHeader).filter(Boolean))) {
+      const key = `${date.replace(/-/g, '/')}|${person}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 function normalizeBillIdentifierWorkbook(province: string, headers: string[], rows: string[][]) {
@@ -453,7 +583,10 @@ function hasMixedBillSystemFamilies(value: string): boolean {
 export class RahcomService {
   private readonly demoSystemPrefix = 'DEMO-RAHCOM-';
   private readonly demoActivityPrefix = 'DEMO-RAHCOM |';
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly backupService: BackupService,
+  ) {}
   private async serializableTransaction<T>(
     operation: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
@@ -476,6 +609,12 @@ export class RahcomService {
     if (!user.organizationId)
       throw new BadRequestException('No active organization is selected.');
     return user.organizationId;
+  }
+  async workflowScope(user: AuthenticatedUser, requestedProvince: string, write = false) {
+    const access = await this.authorize(user, write ? 'activity' : false);
+    const province = this.scopedProvince(access, requestedProvince);
+    if (!province) throw new BadRequestException('Select a single province for this workflow.');
+    return { organizationId: access.organizationId, province, isAdmin: access.isAdmin };
   }
   private async organizationProvinces(organizationId: string) {
     const branches = await this.prisma.branch.findMany({
@@ -701,18 +840,39 @@ export class RahcomService {
       throw new BadRequestException('Mission headers must be unique.');
     if (body.rows.some((row) => !Array.isArray(row) || row.length !== body.headers.length || row.some((value) => typeof value !== 'string' || value.length > 10000)))
       throw new BadRequestException('Mission rows must contain text values matching the column count.');
-    const provinceIndex = normalizedHeaders.findIndex((header) => header === normalizeBillHeader('استان') || header === 'province');
-    if (provinceIndex < 0 || body.rows.some((row) => !['اصفهان', 'isfahan'].includes(normalizeBillHeader(row[provinceIndex]))))
+    const normalizedMission = normalizeMissionRows(body.headers, body.rows);
+    if (normalizedMission.headers.length > 100) throw new BadRequestException('Mission headers exceed the 100-column limit.');
+    const missionHeaders = normalizedMission.headers;
+    const missionRows = normalizedMission.rows;
+    const provinceIndex = missionHeaders.findIndex((header) => normalizeBillHeader(header) === normalizeBillHeader('استان') || header === 'province');
+    if (provinceIndex < 0 || missionRows.some((row) => !['اصفهان', 'isfahan'].includes(normalizeBillHeader(row[provinceIndex]))))
       throw new BadRequestException('Every mission row must belong to Isfahan.');
-    const serializedSize = Buffer.byteLength(JSON.stringify({ headers: body.headers, rows: body.rows }), 'utf8');
+    const serializedSize = Buffer.byteLength(JSON.stringify({ headers: missionHeaders, rows: missionRows }), 'utf8');
     if (serializedSize > 10 * 1024 * 1024) throw new BadRequestException('Mission list exceeds the 10 MB limit.');
-    const saved = await this.prisma.rahcomMissionList.upsert({
-      where: { organizationId_province: { organizationId: access.organizationId, province } },
-      create: { organizationId: access.organizationId, province, fileName: body.fileName, sheetName: body.sheetName, headers: body.headers, rows: body.rows, rowCount: body.rows.length, updatedById: user.id },
-      update: { fileName: body.fileName, sheetName: body.sheetName, headers: body.headers, rows: body.rows, rowCount: body.rows.length, updatedById: user.id },
-      select: { updatedAt: true },
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const lockKey = `${access.organizationId}:${province}:missions`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      const existing = await tx.rahcomMissionList.findUnique({
+        where: { organizationId_province: { organizationId: access.organizationId, province } },
+        select: { headers: true, rows: true },
+      });
+      const existingHeaders = Array.isArray(existing?.headers) ? existing.headers as string[] : [];
+      const existingRows = Array.isArray(existing?.rows) ? existing.rows as string[][] : [];
+      const existingCounts = missionPersonDayCounts(existingHeaders, existingRows);
+      const requestedCounts = missionPersonDayCounts(missionHeaders, missionRows);
+      const addedCollision = [...requestedCounts].find(([key, count]) => count > (existingCounts.get(key) ?? 0));
+      if (addedCollision) {
+        const date = addedCollision[0].split('|')[0];
+        throw new ConflictException(`برای هر نفر در تاریخ ${date} فقط یک مأموریت قابل ثبت است.`);
+      }
+      return tx.rahcomMissionList.upsert({
+        where: { organizationId_province: { organizationId: access.organizationId, province } },
+        create: { organizationId: access.organizationId, province, fileName: body.fileName, sheetName: body.sheetName, headers: missionHeaders, rows: missionRows, rowCount: missionRows.length, updatedById: user.id },
+        update: { fileName: body.fileName, sheetName: body.sheetName, headers: missionHeaders, rows: missionRows, rowCount: missionRows.length, updatedById: user.id },
+        select: { updatedAt: true },
+      });
     });
-    return { saved: true, province, rowCount: body.rows.length, updatedAt: saved.updatedAt };
+    return { saved: true, province, rowCount: missionRows.length, updatedAt: saved.updatedAt };
   }
   async getMissionDefaults(user: AuthenticatedUser, requestedProvince?: string) {
     const access = await this.authorize(user);
@@ -832,7 +992,7 @@ export class RahcomService {
     if (!province) throw new BadRequestException('Select a province.');
     if (Buffer.byteLength(JSON.stringify(body.items), 'utf8') > 100_000)
       throw new BadRequestException('Request items are too large.');
-    return this.prisma.rahcomInventoryRequest.upsert({
+    const saved = await this.prisma.rahcomInventoryRequest.upsert({
       where: { organizationId_referenceNumber: { organizationId: access.organizationId, referenceNumber: body.referenceNumber.trim() } },
       create: {
         organizationId: access.organizationId, createdById: user.id, province,
@@ -841,6 +1001,8 @@ export class RahcomService {
       },
       update: {},
     });
+    await this.backupService.syncAutomatically(access.organizationId, 'inventory');
+    return saved;
   }
   async updateInventoryRequest(user: AuthenticatedUser, id: string, body: UpdateRahcomInventoryRequestDto) {
     const access = await this.authorize(user, true);
@@ -859,7 +1021,9 @@ export class RahcomService {
     if (body.consumptionDate !== undefined) update.consumptionDate = body.consumptionDate;
     if (body.consumptionNote !== undefined) update.consumptionNote = body.consumptionNote;
     if (body.consumedItems !== undefined) update.consumedItems = body.consumedItems as Prisma.InputJsonValue;
-    return this.prisma.rahcomInventoryRequest.update({ where: { id }, data: update });
+    const saved = await this.prisma.rahcomInventoryRequest.update({ where: { id }, data: update });
+    await this.backupService.syncAutomatically(access.organizationId, 'inventory');
+    return saved;
   }
   async createInventory(user: AuthenticatedUser, body: CreateRahcomInventoryEntryDto) {
     const access = await this.authorize(user, true);
@@ -873,11 +1037,13 @@ export class RahcomService {
     const usageDate = new Date(`${body.usageDate}T00:00:00.000Z`);
     if (Number.isNaN(usageDate.getTime()) || usageDate.toISOString().slice(0, 10) !== body.usageDate)
       throw new BadRequestException('Invalid usage date.');
-    return this.prisma.rahcomInventoryEntry.create({ data: {
+    const saved = await this.prisma.rahcomInventoryEntry.create({ data: {
       organizationId: access.organizationId, createdById: user.id, province,
       equipmentName: body.equipmentName.trim(), systemId: system.id,
       systemNameSnapshot: system.systemName, systemCodeSnapshot: system.systemCode, usageDate,
     } });
+    await this.backupService.syncAutomatically(access.organizationId, 'inventory');
+    return saved;
   }
   async deleteInventory(user: AuthenticatedUser, id: string) {
     const access = await this.authorize(user, true);
@@ -885,6 +1051,7 @@ export class RahcomService {
     if (!entry) throw new NotFoundException('Inventory entry not found.');
     this.scopedProvince(access, entry.province);
     await this.prisma.rahcomInventoryEntry.delete({ where: { id } });
+    await this.backupService.syncAutomatically(access.organizationId, 'inventory');
     return { deleted: true };
   }
   async listSystems(user: AuthenticatedUser, province?: string) {
@@ -1050,10 +1217,117 @@ export class RahcomService {
       update: {},
       select: { headers: true, rows: true, updatedAt: true },
     });
+    const headers = jsonArray(list.headers).map(cellText);
+    let rows = jsonRows(list.rows).map((row) => row.map(cellText));
+    let updatedAt = list.updatedAt;
+    if (seedIsfahanInvoices) {
+      const kabiriRows = initialIsfahanInvoiceRows.slice(-3);
+      const kabiriByNumber = new Map(kabiriRows.map((row) => [row[0], row]));
+      const existingNumbers = new Set<string>();
+      let rowsChanged = false;
+      rows = rows.map((row) => {
+        const authoritativeRow = kabiriByNumber.get(row[0]);
+        if (!authoritativeRow) return row;
+        existingNumbers.add(row[0]);
+        if (JSON.stringify(row) === JSON.stringify(authoritativeRow)) return row;
+        rowsChanged = true;
+        return authoritativeRow;
+      });
+      const missingRows = kabiriRows.filter((row) => !existingNumbers.has(row[0]));
+      if (missingRows.length > 0) {
+        rows.push(...missingRows);
+        rowsChanged = true;
+      }
+      if (rowsChanged) {
+        await this.prisma.rahcomInvoiceList.update({
+          where: { organizationId_province: { organizationId: access.organizationId, province } },
+          data: { rows, updatedById: user.id },
+        });
+      }
+      const attachments = [
+        { invoiceNumber: '1376', originalName: '1376_invoice_Mohammad_Kabiri.jpg', size: 205533 },
+        { invoiceNumber: '1377', originalName: '1377_invoice_Mohammad_Kabiri.jpg', size: 213808 },
+        { invoiceNumber: '1378', originalName: '1378_invoice_Mohammad_Kabiri.jpg', size: 191231 },
+        { invoiceNumber: '1381', originalName: '1381_invoice_01270b51-d6d3-49c6-ae02-46b1921e3708.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1429', originalName: '1429_invoice_0c552a80-fc74-4b7d-89e2-20d06783e9a6.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1348', originalName: '1348_invoice_0f4489cd-1be7-4250-8b94-0101bfac5e04.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1389', originalName: '1389_invoice_1c93c80f-4602-4f91-bd02-63577eac37bd.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1352', originalName: '1352_invoice_40a6012d-5f25-483b-8d24-c35a7b466fe0.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1362', originalName: '1362_invoice_7433fb43-ee02-4ffa-bd26-544084ece337.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1363', originalName: '1363_invoice_7bbda0fc-970f-47f2-b8e5-7b6ec2d91d9d.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1363', originalName: '1363_invoice_page2_bc006226-9728-482d-967a-d6788f47e72c.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1369', originalName: '1369_invoice_8e050db2-5e6f-4be0-91fa-4702a3391869.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1367', originalName: '1367_invoice_c34fa363-2a32-48d8-808c-a42ac6d7e5f0.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1380', originalName: '1380_invoice_f19b7f36-c6eb-4c91-a331-d104130c5bd6.jpg', category: 'INVOICE' },
+        { invoiceNumber: '1350', originalName: '1350_payment_receipt_11c44e1f-31c8-4e0b-91ef-4179d57daaab.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1381', originalName: '1381_payment_receipt_121a1b80-2724-4c95-8470-db2f68901cac.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1357', originalName: '1357_payment_receipt_1cf90477-8fa8-46a7-ba80-e9b6b6c028f3.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1318', originalName: '1318_payment_receipt_24a22fac-ebdb-447a-bcde-210f0e06d4ee.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1426', originalName: '1426_payment_receipt_27527ebc-b82d-40d7-a718-e82bf9e10dfc.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1364', originalName: '1364_payment_receipt_3c965fcf-ba4d-470e-b138-b3c925e9ea5e.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1353', originalName: '1353_payment_receipt_3d93f95d-eec9-4b7f-859c-0f44c661e5cd.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1355', originalName: '1355_payment_receipt_4355b1be-5f58-49c9-9d14-77fe1cdc5b77.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1356', originalName: '1356_payment_receipt_01_5b4d1caa-a236-4dbf-a210-b7eeda092d82.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1351', originalName: '1351_payment_receipt_5becb108-aac6-41fc-b30e-e6875563375f.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1356', originalName: '1356_payment_receipt_02_6205f5fd-6ec5-46d5-b66b-81f19eab399f.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1362', originalName: '1362_payment_receipt_6c1ff657-c1a0-4e72-adbe-c6d130e1f2e7.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1348', originalName: '1348_payment_receipt_76263e89-58e8-444f-b89c-66e72e076019.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1359', originalName: '1359_payment_receipt_822f3cca-bb6e-4079-850c-e4bd05758224.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1363', originalName: '1363_payment_receipt_aaf0eb11-1365-43fe-9c46-24bcbee5d1fd.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1177', originalName: '1177_payment_receipt_af544aec-55e1-47d4-8143-8370995a74e2.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1360', originalName: '1360_payment_receipt_cb91af86-96a3-4d22-92be-ae3482c74ce1.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1337', originalName: '1337_payment_receipt_ccebf733-83cc-4cbb-8cce-7159ad916b0b.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1330', originalName: '1330_payment_receipt_fd572b37-d331-481d-90f4-0b3232120da7.jpg', category: 'PAYMENT_RECEIPT' },
+        { invoiceNumber: '1361', originalName: '1361_payment_receipt_f17ab435-5073-4ce7-801d-74bf514684e4.jpg', category: 'PAYMENT_RECEIPT' },
+      ];
+      for (const attachment of attachments) {
+        const storagePath = path.posix.join('ESF', 'Invoices', attachment.originalName);
+        let attachmentSize: number;
+        try {
+          attachmentSize = (await stat(this.invoiceAttachmentAbsolutePath(storagePath))).size;
+        } catch {
+          continue;
+        }
+        const existingAttachment = await this.prisma.rahcomInvoiceAttachment.findFirst({
+          where: {
+            organizationId: access.organizationId,
+            province,
+            invoiceNumber: attachment.invoiceNumber,
+            originalName: attachment.originalName,
+          },
+          select: { id: true },
+        });
+        if (existingAttachment) continue;
+        await this.prisma.rahcomInvoiceAttachment.create({
+          data: {
+            organizationId: access.organizationId,
+            province,
+            invoiceNumber: attachment.invoiceNumber,
+            category: attachment.category ?? 'INVOICE',
+            originalName: attachment.originalName,
+            mimeType: 'image/jpeg',
+            size: attachmentSize,
+            storagePath,
+            createdById: user.id,
+          },
+        });
+      }
+    }
+    const normalizedRows = normalizeInvoiceDocumentDates(headers, rows);
+    if (JSON.stringify(normalizedRows) !== JSON.stringify(rows)) {
+      const saved = await this.prisma.rahcomInvoiceList.update({
+        where: { organizationId_province: { organizationId: access.organizationId, province } },
+        data: { rows: normalizedRows, updatedById: user.id },
+        select: { updatedAt: true },
+      });
+      rows = normalizedRows;
+      updatedAt = saved.updatedAt;
+      await this.backupService.syncAutomatically(access.organizationId, 'invoices');
+    }
     return {
-      headers: jsonArray(list.headers).map(cellText),
-      rows: jsonRows(list.rows).map((row) => row.map(cellText)),
-      updatedAt: list.updatedAt,
+      headers,
+      rows,
+      updatedAt,
     };
   }
   async replaceInvoices(user: AuthenticatedUser, body: ReplaceRahcomInvoiceListDto) {
@@ -1066,15 +1340,17 @@ export class RahcomService {
       throw new BadRequestException('Invoice headers must be unique.');
     if (body.rows.some((row) => !Array.isArray(row) || row.length !== body.headers.length || row.some((value) => typeof value !== 'string' || value.length > 10000)))
       throw new BadRequestException('Invoice rows must contain text values matching the column count.');
-    const serializedSize = Buffer.byteLength(JSON.stringify({ headers: body.headers, rows: body.rows }), 'utf8');
+    const rows = normalizeInvoiceDocumentDates(body.headers, body.rows);
+    const serializedSize = Buffer.byteLength(JSON.stringify({ headers: body.headers, rows }), 'utf8');
     if (serializedSize > 10 * 1024 * 1024) throw new BadRequestException('Invoice list exceeds the 10 MB limit.');
     const saved = await this.prisma.rahcomInvoiceList.upsert({
       where: { organizationId_province: { organizationId: access.organizationId, province } },
-      create: { organizationId: access.organizationId, province, headers: body.headers, rows: body.rows, updatedById: user.id },
-      update: { headers: body.headers, rows: body.rows, updatedById: user.id },
+      create: { organizationId: access.organizationId, province, headers: body.headers, rows, updatedById: user.id },
+      update: { headers: body.headers, rows, updatedById: user.id },
       select: { updatedAt: true },
     });
-    return { saved: true, province, headers: body.headers, rows: body.rows, updatedAt: saved.updatedAt };
+    await this.backupService.syncAutomatically(access.organizationId, 'invoices');
+    return { saved: true, province, headers: body.headers, rows, updatedAt: saved.updatedAt };
   }
   async getInvoiceAttachments(user: AuthenticatedUser, requestedProvince?: string) {
     const access = await this.authorize(user);
@@ -1111,7 +1387,7 @@ export class RahcomService {
       .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
     if (!/^[A-Za-z0-9][A-Za-z0-9./_-]{0,79}$/.test(invoiceNumber))
       throw new BadRequestException('A valid invoice number is required.');
-    const categories = ['INVOICE', 'PAYMENT_RECEIPT', 'START_PHOTO', 'END_PHOTO', 'OTHER'];
+    const categories = ['INVOICE', 'PAYMENT_RECEIPT', 'START_PHOTO', 'END_PHOTO', 'PROJECT_PHOTO', 'OTHER', 'UNRESOLVED'];
     const category = String(input.category ?? '');
     if (!categories.includes(category))
       throw new BadRequestException('Select a valid invoice attachment category.');
@@ -1122,7 +1398,6 @@ export class RahcomService {
       .replace(/[\\/\u0000-\u001f]/g, '_')
       .slice(-255);
     const provinceCode = this.invoiceAttachmentProvinceCode(province);
-    const categoryFolder = this.invoiceAttachmentCategoryFolder(category);
     const safeInvoiceNumber = invoiceNumber.replace(/[^A-Za-z0-9_-]/g, '-');
     const originalStem = path.basename(originalName, path.extname(originalName))
       .normalize('NFKC')
@@ -1131,12 +1406,12 @@ export class RahcomService {
       .slice(0, 60) || 'image';
     const extension = imageType === 'image/png' ? '.png' : imageType === 'image/webp' ? '.webp' : '.jpg';
     const fileName = `${safeInvoiceNumber}_${category.toLowerCase()}_${new Date().toISOString().replace(/[:.]/g, '-')}_${randomUUID().slice(0, 8)}_${originalStem}${extension}`;
-    const storagePath = path.posix.join(provinceCode, categoryFolder, fileName);
+    const storagePath = path.posix.join(provinceCode, 'Invoices', fileName);
     const absolutePath = this.invoiceAttachmentAbsolutePath(storagePath);
     await mkdir(path.dirname(absolutePath), { recursive: true });
     await writeFile(absolutePath, file.buffer, { flag: 'wx' });
     try {
-      return await this.prisma.rahcomInvoiceAttachment.create({
+      const saved = await this.prisma.rahcomInvoiceAttachment.create({
         data: {
           organizationId: access.organizationId,
           province,
@@ -1158,6 +1433,8 @@ export class RahcomService {
           createdAt: true,
         },
       });
+      await this.backupService.syncAutomatically(access.organizationId, 'invoices');
+      return saved;
     } catch (error) {
       await rm(absolutePath, { force: true });
       throw error;
@@ -1207,13 +1484,6 @@ export class RahcomService {
       hamadan: 'HAM', yazd: 'YAZ',
     };
     return codes[province] || province.replace(/[^A-Za-z0-9-]/g, '').toUpperCase();
-  }
-  private invoiceAttachmentCategoryFolder(category: string): string {
-    const folders: Record<string, string> = {
-      INVOICE: 'Invoices', PAYMENT_RECEIPT: 'Payment Receipts',
-      START_PHOTO: 'Work Start', END_PHOTO: 'Work End', OTHER: 'Other',
-    };
-    return folders[category] || 'Other';
   }
   private invoiceAttachmentImageType(buffer: Buffer, mimeType: string): string {
     if (
@@ -1333,6 +1603,7 @@ export class RahcomService {
       }
       return saved;
     });
+    await this.backupService.syncAutomatically(access.organizationId, 'electricity');
     return { ...updated, saved: true };
   }
   async listImportedTickets(
@@ -2787,7 +3058,7 @@ export class RahcomService {
       billListReplacement = { headers, rows };
     }
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const created = await this.prisma.$transaction(async (tx) => {
         const created = await tx.rahcomSystem.create({
           data: { organizationId, province, systemName, systemCode, axisCode, announcedAxis, latitude, longitude, electricityBillId },
         });
@@ -2799,6 +3070,8 @@ export class RahcomService {
         }
         return created;
       });
+      await this.backupService.syncAutomatically(organizationId, 'electricity');
+      return created;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -3106,6 +3379,7 @@ export class RahcomService {
       }
       throw error;
     }
+    await this.backupService.syncAutomatically(organizationId, 'electricity');
     return { imported: rows.length };
   }
   async updateSystem(
@@ -3279,7 +3553,7 @@ export class RahcomService {
       }
     }
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const updatedSystem = await this.prisma.$transaction(async (tx) => {
         if (billListReplacement) {
           await tx.rahcomBillIdentifierList.update({
             where: { organizationId_province: { organizationId, province: existing.province } },
@@ -3305,6 +3579,8 @@ export class RahcomService {
           data: { systemName, systemCode, latitude, longitude, ...optionalData },
         });
       });
+      await this.backupService.syncAutomatically(organizationId, 'electricity');
+      return updatedSystem;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -3346,6 +3622,7 @@ export class RahcomService {
       },
     });
     if (!result.count) throw new NotFoundException('System not found.');
+    await this.backupService.syncAutomatically(organizationId, 'electricity');
     return { deleted: true };
   }
   async deleteSystems(
@@ -3380,6 +3657,7 @@ export class RahcomService {
           : { id: { in: ids } }),
       },
     });
+    if (result.count) await this.backupService.syncAutomatically(organizationId, 'electricity');
     return { deleted: result.count };
   }
   async listActivities(

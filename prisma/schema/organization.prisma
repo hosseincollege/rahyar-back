@@ -59,6 +59,8 @@ model Organization {
   rahcomInventoryRequests RahcomInventoryRequest[]
   rahcomInvoiceLists   RahcomInvoiceList[]
   rahcomInvoiceAttachments RahcomInvoiceAttachment[]
+  workflowInstances   WorkflowInstance[]
+  workflowCounters    WorkflowCounter[]
 
   @@index([installationId])
   @@index([status])

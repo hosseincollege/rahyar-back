@@ -4,9 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditAction, Prisma } from '@prisma/client';
-import { PrismaService } from '../core/prisma/prisma.service';
-import type { AuthenticatedUser } from '../core/auth/jwt.strategy';
-import { SystemService } from '../system/system.service';
+import { PrismaService } from '../../core/prisma/prisma.service';
+import type { AuthenticatedUser } from '../../core/auth/jwt.strategy';
+import { SystemService } from '../../rahcom/system/system.service';
 import type {
   CreateAnnouncementCommentDto,
   CreateAnnouncementDto,

@@ -430,6 +430,17 @@ export class SettingsController {
     );
   }
 
+  @Delete('users/:organizationId/bulk')
+  async removeAllOrganizationUsers(
+    @Param('organizationId') organizationId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.settingsService.removeAllOrganizationUsers(
+      organizationId.trim(),
+      user,
+    );
+  }
+
   @Delete('users/:organizationId/:userId')
   async removeOrganizationUser(
     @Param('organizationId') organizationId: string,

@@ -1,0 +1,52 @@
+model WorkflowInstance {
+  id               String          @id @default(cuid())
+  organizationId   String
+  province         String          @db.VarChar(80)
+  processKey       String          @db.VarChar(80)
+  title            String          @db.VarChar(240)
+  status           String          @db.VarChar(40)
+  currentStep      String          @db.VarChar(80)
+  workflowNumber   String?         @db.VarChar(80)
+  payload          Json            @db.JsonB
+  createdById      String
+  assignments      Json            @default("{}") @db.JsonB
+  assignedUserIds  String[]        @default([])
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events           WorkflowEvent[]
+
+  @@unique([organizationId, workflowNumber])
+  @@index([organizationId, province, processKey, status])
+  @@index([assignedUserIds], type: Gin)
+  @@map("workflow_instances")
+}
+
+model WorkflowEvent {
+  id            String           @id @default(cuid())
+  instanceId    String
+  actorId       String
+  actorName     String           @db.VarChar(200)
+  action        String           @db.VarChar(80)
+  fromStep      String?          @db.VarChar(80)
+  toStep        String?          @db.VarChar(80)
+  note          String?          @db.Text
+  metadata      Json?            @db.JsonB
+  createdAt     DateTime         @default(now())
+  instance      WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, createdAt])
+  @@map("workflow_events")
+}
+
+model WorkflowCounter {
+  id             String       @id @default(cuid())
+  organizationId String
+  province       String       @db.VarChar(80)
+  processKey     String       @db.VarChar(80)
+  value          Int          @default(0)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, province, processKey])
+  @@map("workflow_counters")
+}

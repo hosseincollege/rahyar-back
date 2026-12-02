@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { CurrentUser } from '../core/auth/decorators/current-user.decorator';
-import type { AuthenticatedUser } from '../core/auth/jwt.strategy';
-import { JwtAuthGuard } from '../core/auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../core/auth/guards/roles.guard';
+import { CurrentUser } from '../../core/auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../../core/auth/jwt.strategy';
+import { JwtAuthGuard } from '../../core/auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../../core/auth/guards/roles.guard';
 import { BusinessTripsService } from './business-trips.service';
 import { CreateBusinessTripDto } from './create-business-trip.dto';
 

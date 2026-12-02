@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post, Put, Query, StreamableFile } from '@nestjs/common';
 import { CurrentUser } from '../core/auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../core/auth/jwt.strategy';
 import { DevelopmentService } from './development.service';
+import { UpdateBackupModeDto } from './update-backup-mode.dto';
 import { UpdateVisitorDeviceLabelDto } from './update-visitor-device-label.dto';
 
 @Controller('development')
@@ -78,5 +79,27 @@ export class DevelopmentController {
     @Param('moduleKey') moduleKey: string,
   ) {
     return this.developmentService.applyTestData(user, moduleKey);
+  }
+
+  @Get('backups')
+  getBackups(@CurrentUser() user: AuthenticatedUser) {
+    return this.developmentService.getBackups(user);
+  }
+
+  @Put('backups/mode')
+  updateBackupMode(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateBackupModeDto) {
+    return this.developmentService.updateBackupMode(user, dto.mode);
+  }
+
+  @Post('backups/create')
+  createBackup(@CurrentUser() user: AuthenticatedUser) {
+    return this.developmentService.createBackup(user);
+  }
+
+  @Get('backups/:moduleKey/download')
+  @Header('Content-Type', 'application/gzip')
+  @Header('Content-Disposition', 'attachment; filename="rahyar-backup.json.gz"')
+  async downloadBackup(@CurrentUser() user: AuthenticatedUser, @Param('moduleKey') moduleKey: string) {
+    return new StreamableFile(await this.developmentService.downloadBackup(user, moduleKey));
   }
 }

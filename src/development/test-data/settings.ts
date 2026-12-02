@@ -1,5 +1,5 @@
 import * as bcrypt from 'bcrypt';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { TestDataContext, TestDataCounts } from './context';
 
 const provinces = [
@@ -36,28 +36,19 @@ const provinces = [
   ['yazd', 'یزد', 'YAZ'],
 ] as const;
 
-const previousProvinceUsernames: Partial<
-  Record<(typeof provinces)[number][0], string>
-> = {
-  tehran: 'TAH',
-  'east-azerbaijan': 'EAZ',
-  'west-azerbaijan': 'WAZ',
-  'south-khorasan': 'SKH',
-  'razavi-khorasan': 'RKH',
-  'north-khorasan': 'NKH',
-  khuzestan: 'KHU',
-  kurdistan: 'KUR',
-  kermanshah: 'KRH',
-  'kohgiluyeh-boyerahmad': 'KBY',
-  markazi: 'MAR',
-};
+const isfahanAccounts = [
+  { username: 'h.mehzadimanesh', firstName: 'حسین', lastName: 'مهزادی منش' },
+  { username: 'K_beiranvand', firstName: 'کیانوش', lastName: 'بیرانوند' },
+  { username: 'a.changani', firstName: 'علی', lastName: 'چنگانی' },
+] as const;
 
 export async function seedSettings(
   ctx: TestDataContext,
 ): Promise<TestDataCounts> {
-  for (const [provinceId, name, username] of provinces) {
+  let isfahanBranchId: string | null = null;
+  for (const [provinceId, name] of provinces) {
     const branchCode = `DEMO-PROVINCE-${provinceId.toUpperCase()}`;
-    await ctx.db.branch.upsert({
+    const branch = await ctx.db.branch.upsert({
       where: {
         organizationId_code: {
           organizationId: ctx.organizationId,
@@ -72,62 +63,59 @@ export async function seedSettings(
         isMain: provinceId === 'tehran',
       },
       update: {},
+      select: { id: true },
     });
+    if (provinceId === 'isfahan') isfahanBranchId = branch.id;
+  }
+  if (!isfahanBranchId) {
+    throw new NotFoundException('شعبهٔ استان اصفهان پیدا نشد.');
+  }
 
-    const email = `${username.toLowerCase()}@test.rahyar.local`;
-    const previousUsername = previousProvinceUsernames[provinceId];
-    if (previousUsername) {
-      const previousUser = await ctx.db.user.findUnique({
-        where: { username: previousUsername },
-      });
-      if (previousUser) {
-        if (
-          previousUser.email !==
-          `${previousUsername.toLowerCase()}@test.rahyar.local`
-        ) {
-          throw new ConflictException(
-            `Cannot rename province account ${previousUsername}: it does not match the generated account.`,
-          );
-        }
-        const renamedAccount = await ctx.db.user.findUnique({
-          where: { username },
-        });
-        if (renamedAccount && renamedAccount.id !== previousUser.id) {
-          throw new ConflictException(
-            `Cannot rename province account ${previousUsername}: ${username} is already in use.`,
-          );
-        }
-        await ctx.db.user.update({
-          where: { id: previousUser.id },
-          data: {
-            username,
-            email,
-            passwordHash: await bcrypt.hash(username, 12),
-          },
-        });
-      }
-    }
-    const existing = await ctx.db.user.findUnique({ where: { username } });
+  const superAdminRole = await ctx.db.role.findFirst({
+    where: {
+      organizationId: ctx.organizationId,
+      key: 'SUPER_ADMIN',
+      isSystemRole: true,
+    },
+    select: { id: true },
+  });
+  if (!superAdminRole) {
+    throw new NotFoundException('نقش سیستمی مدیر ارشد سازمان پیدا نشد.');
+  }
+
+  for (const account of isfahanAccounts) {
+    const email = `${account.username.toLowerCase()}@test.rahyar.local`;
+    const existing = await ctx.db.user.findUnique({
+      where: { username: account.username },
+    });
     if (existing && existing.email !== email) {
       throw new ConflictException(
-        `Cannot create province account ${username}: the username is already in use.`,
+        `Cannot create Isfahan account ${account.username}: the username is already in use.`,
       );
     }
 
-    const user =
-      existing ??
-      (await ctx.db.user.create({
-        data: {
-          username,
-          email,
-          firstName: name,
-          lastName: 'Rahcom',
-          passwordHash: await bcrypt.hash(username, 12),
-          status: 'ACTIVE',
-        },
-      }));
+    const user = existing
+      ? await ctx.db.user.update({
+          where: { id: existing.id },
+          data: {
+            email,
+            firstName: account.firstName,
+            lastName: account.lastName,
+            status: 'ACTIVE',
+          },
+        })
+      : await ctx.db.user.create({
+          data: {
+            username: account.username,
+            email,
+            firstName: account.firstName,
+            lastName: account.lastName,
+            passwordHash: await bcrypt.hash(account.username, 12),
+            status: 'ACTIVE',
+          },
+        });
 
-    await ctx.db.organizationMember.upsert({
+    const membership = await ctx.db.organizationMember.upsert({
       where: {
         organizationId_userId: {
           organizationId: ctx.organizationId,
@@ -138,16 +126,30 @@ export async function seedSettings(
         organizationId: ctx.organizationId,
         userId: user.id,
         status: 'ACTIVE',
-        rahcomProvince: provinceId,
-        rahcomSelectedProvince: provinceId,
+        branchId: isfahanBranchId,
+        rahcomProvince: 'isfahan',
+        rahcomSelectedProvince: 'isfahan',
       },
       update: {
         status: 'ACTIVE',
-        rahcomProvince: provinceId,
-        rahcomSelectedProvince: provinceId,
+        branchId: isfahanBranchId,
+        rahcomProvince: 'isfahan',
+        rahcomSelectedProvince: 'isfahan',
       },
+      select: { id: true },
+    });
+
+    await ctx.db.memberRole.upsert({
+      where: {
+        memberId_roleId: {
+          memberId: membership.id,
+          roleId: superAdminRole.id,
+        },
+      },
+      create: { memberId: membership.id, roleId: superAdminRole.id },
+      update: {},
     });
   }
 
-  return { branches: provinces.length, accounts: provinces.length };
+  return { branches: provinces.length, provinceAccounts: isfahanAccounts.length };
 }
