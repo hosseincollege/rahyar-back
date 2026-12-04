@@ -514,8 +514,11 @@ export class SettingsService {
     await this.prisma.$transaction(async (tx) => {
       // Serialize same-IP visit checks across app instances so concurrent
       // page requests cannot create duplicate rows for the same Tehran day.
-      await tx.$queryRaw(Prisma.sql`
-        SELECT pg_advisory_xact_lock(hashtextextended(${normalizedIpAddress}, 0))
+      await tx.$queryRaw<{ locked: number }[]>(Prisma.sql`
+        WITH visit_lock AS MATERIALIZED (
+          SELECT pg_advisory_xact_lock(hashtextextended(${normalizedIpAddress}, 0))
+        )
+        SELECT 1::int AS locked FROM visit_lock
       `);
       const existingVisit = await tx.visit.findFirst({
         where: {

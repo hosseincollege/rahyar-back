@@ -14,6 +14,7 @@
 - Rahyar product modules are Rahcom, Documents, Settings, and Development only. Do not expose or add APIs for Dashboard or other business modules as Rahyar product features.
 - Keep Rahyar API host/port, deployment settings, secrets, database, and migration history independent from ERP. Never reuse ERP connections or data.
 - Preserve Rahyar DATABASE_URL_POOLED handling and main.ts runtime configuration.
+- Prisma PostgreSQL advisory-lock queries must not return the lock function's `void` value through `$queryRaw`; put the lock call in a materialized CTE and return a supported scalar so the adapter can deserialize the query result.
 - Inspect this repository Git status and diffs before editing; preserve unrelated work. Do not run migrations unless explicitly requested.
 - Follow the shared [Git hygiene guide](../rahyar-front/AGENTS.md#git-hygiene-and-preparing-changes): keep `node_modules`, build output, temporary worktrees, generated JavaScript/declarations, secrets, and database backups out of commits; keep `package.json` and `package-lock.json` tracked together; stage only reviewed paths. Store backend builds, rollback copies, logs, scratch files, uploads, and runtime data under `C:\projects\rahyar\rahyar-ops\backend`. Do not create compatibility junctions in this source checkout; server startup loads the active build directly from the operations folder.
 - Bill identifier assignments support only Rahcom, USO, and VSAT families. Do not add other system families to backend validation or persistence.

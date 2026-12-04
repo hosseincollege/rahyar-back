@@ -851,7 +851,14 @@ export class RahcomService {
     if (serializedSize > 10 * 1024 * 1024) throw new BadRequestException('Mission list exceeds the 10 MB limit.');
     const saved = await this.prisma.$transaction(async (tx) => {
       const lockKey = `${access.organizationId}:${province}:missions`;
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      // Prisma's PostgreSQL adapter cannot deserialize a void result. Keep the
+      // transaction-scoped lock in a materialized CTE and return a scalar.
+      await tx.$queryRaw<{ locked: number }[]>`
+        WITH mission_lock AS MATERIALIZED (
+          SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+        )
+        SELECT 1::int AS locked FROM mission_lock
+      `;
       const existing = await tx.rahcomMissionList.findUnique({
         where: { organizationId_province: { organizationId: access.organizationId, province } },
         select: { headers: true, rows: true },
