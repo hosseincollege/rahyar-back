@@ -5,6 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { gzip, gunzipSync } from 'node:zlib';
 import { PrismaService } from '../prisma/prisma.service';
+import { getRahyarBackupDirectory } from '../storage/runtime-paths';
 
 const gzipAsync = promisify(gzip);
 export const BACKUP_MODULE_KEYS = ['electricity', 'inventory', 'invoices'] as const;
@@ -34,9 +35,7 @@ export class BackupService {
   constructor(private readonly prisma: PrismaService) {}
 
   private root() {
-    return path.resolve(
-      process.env.RAHYAR_BACKUP_DIR?.trim() || path.join(process.cwd(), 'data-backups'),
-    );
+    return getRahyarBackupDirectory();
   }
 
   private organizationDirectory(organizationId: string) {

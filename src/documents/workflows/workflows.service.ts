@@ -13,7 +13,7 @@ export class WorkflowsService {
   constructor(private readonly prisma: PrismaService, private readonly rahcom: RahcomService) {}
 
   definitions() {
-    return workflowProcesses.map(({ key, title, description, initialStep, steps, payloadFields, actions }) => ({ key, title, description, initialStep, steps, payloadFields, actions }));
+    return workflowProcesses.map(({ key, title, description, initialStep, assignments, steps, payloadFields, actions }) => ({ key, title, description, initialStep, assignments, steps, payloadFields, actions }));
   }
 
   async assignees(user: AuthenticatedUser, province: string) {

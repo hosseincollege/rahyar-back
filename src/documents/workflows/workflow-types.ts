@@ -16,6 +16,7 @@ export type WorkflowActionDefinition = {
   terminal?: boolean;
   assignNumber?: boolean;
   needsTransferReference?: boolean;
+  editPayload?: boolean;
   requiresNote?: boolean;
 };
 
@@ -24,7 +25,8 @@ export type WorkflowProcessDefinition = {
   title: string;
   description: string;
   initialStep: string;
-  payloadFields: readonly { key: string; required?: boolean; maxLength?: number }[];
+  assignments: readonly { key: string; label: string }[];
+  payloadFields: readonly { key: string; label: string; type?: 'text' | 'textarea' | 'date' | 'number'; required?: boolean; maxLength?: number }[];
   steps: readonly WorkflowStepDefinition[];
   actions: readonly WorkflowActionDefinition[];
 };

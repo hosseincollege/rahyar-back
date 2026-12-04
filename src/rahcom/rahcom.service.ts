@@ -489,7 +489,7 @@ function canonicalMissionPerson(value: string): string {
 }
 
 function splitMissionPeople(value: string): string[] {
-  return value.split(/[،,؛;+\.\n]+/).map((item) => canonicalMissionPerson(item)).filter(Boolean);
+  return value.split(/[,\u060c;\u061b+\.\n?\u061f]+/).map((item) => canonicalMissionPerson(item)).filter(Boolean);
 }
 
 function normalizeMissionRows(headers: string[], rows: string[][]): { headers: string[]; rows: string[][] } {

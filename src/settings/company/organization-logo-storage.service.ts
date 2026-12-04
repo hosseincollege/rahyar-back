@@ -6,8 +6,9 @@ import {
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { getRahyarUploadDirectory } from '../../core/storage/runtime-paths';
 
-const LOGO_DIRECTORY = join(process.cwd(), 'uploads', 'logos');
+const LOGO_DIRECTORY = join(getRahyarUploadDirectory(), 'logos');
 const LOGO_URL_PREFIX = '/uploads/logos/';
 
 @Injectable()

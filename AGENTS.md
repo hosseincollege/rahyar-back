@@ -15,7 +15,7 @@
 - Keep Rahyar API host/port, deployment settings, secrets, database, and migration history independent from ERP. Never reuse ERP connections or data.
 - Preserve Rahyar DATABASE_URL_POOLED handling and main.ts runtime configuration.
 - Inspect this repository Git status and diffs before editing; preserve unrelated work. Do not run migrations unless explicitly requested.
-- Follow the shared [Git hygiene guide](../rahyar-front/AGENTS.md#git-hygiene-and-preparing-changes): keep `node_modules`, `dist`, staging output, temporary worktrees, generated JavaScript/declarations, secrets, and database backups out of commits; keep `package.json` and `package-lock.json` tracked together; stage only reviewed paths.
+- Follow the shared [Git hygiene guide](../rahyar-front/AGENTS.md#git-hygiene-and-preparing-changes): keep `node_modules`, build output, temporary worktrees, generated JavaScript/declarations, secrets, and database backups out of commits; keep `package.json` and `package-lock.json` tracked together; stage only reviewed paths. Store backend builds, rollback copies, logs, scratch files, uploads, and runtime data under `C:\projects\rahyar\rahyar-ops\backend`. Do not create compatibility junctions in this source checkout; server startup loads the active build directly from the operations folder.
 - Bill identifier assignments support only Rahcom, USO, and VSAT families. Do not add other system families to backend validation or persistence.
 - Keep module code under `src/rahcom/`, `src/documents/`, `src/settings/`, and `src/development/`; `src/documents/workflows/` owns the reusable engine and per-process definitions. Keep shared infrastructure under `src/core/`. Follow `rahyar-front/agents/shared/module-structure.md` for feature ownership.
 

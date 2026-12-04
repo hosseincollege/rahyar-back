@@ -7,7 +7,7 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import express, { Express, Request, Response } from 'express';
-import { resolve } from 'node:path';
+import { getRahyarUploadDirectory } from './core/storage/runtime-paths';
 
 import { AppModule } from './core/app.module';
 
@@ -19,7 +19,7 @@ server.use((_req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
-server.use('/uploads', express.static(resolve(process.cwd(), 'uploads')));
+server.use('/uploads', express.static(getRahyarUploadDirectory()));
 let initializationPromise: Promise<void> | null = null;
 
 const allowedOrigins = [

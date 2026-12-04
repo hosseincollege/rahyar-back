@@ -2,7 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDir": "./src",
-    "outDir": "./.stage-settings",
+    "outDir": "C:/projects/rahyar/rahyar-ops/backend/build/settings-staging/.stage-settings",
     "incremental": false
   },
   "files": ["src/development/test-data/settings.ts"],
