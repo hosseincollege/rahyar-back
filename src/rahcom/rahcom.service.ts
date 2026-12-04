@@ -862,8 +862,12 @@ export class RahcomService {
       const requestedCounts = missionPersonDayCounts(missionHeaders, missionRows);
       const addedCollision = [...requestedCounts].find(([key, count]) => count > (existingCounts.get(key) ?? 0));
       if (addedCollision) {
-        const date = addedCollision[0].split('|')[0];
-        throw new ConflictException(`برای هر نفر در تاریخ ${date} فقط یک مأموریت قابل ثبت است.`);
+        const [date, personKey] = addedCollision[0].split('|');
+        const person = missionRows.flatMap((row) => [
+          ...splitMissionPeople(row[missionHeaderIndex(missionHeaders, ['کاربر', 'همکار', 'نام همکار', 'نام نفرات مراجعه کننده', 'مامور', 'مأمور'])] ?? ''),
+          ...splitMissionPeople(row[missionHeaderIndex(missionHeaders, ['نفرات همراه', 'کاربران', 'همراه', 'همراهان'])] ?? ''),
+        ]).find((name) => normalizeBillHeader(name) === personKey) ?? 'کاربر انتخاب‌شده';
+        throw new ConflictException(`برای ${person} در تاریخ ${date} مأموریت دیگری ثبت شده است. برای هر نفر در هر روز فقط یک مأموریت قابل ثبت است.`);
       }
       return tx.rahcomMissionList.upsert({
         where: { organizationId_province: { organizationId: access.organizationId, province } },
