@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { BackupService, type BackupMode, type BackupModuleKey } from '../core/backups/backups.service';
+import { BackupService, isBackupModuleKey, type BackupMode, type BackupModuleKey } from '../core/backups/backups.service';
 import type { AuthenticatedUser } from '../core/auth/jwt.strategy';
 import { PrismaService } from '../core/prisma/prisma.service';
 import {
@@ -650,9 +650,15 @@ export class DevelopmentService {
     return this.backupService.createManualBackup(organizationId);
   }
 
+  async createModuleBackup(actor: AuthenticatedUser, moduleValue: string) {
+    const { organizationId } = await this.requireAdministrator(actor);
+    if (!isBackupModuleKey(moduleValue)) throw new BadRequestException('Invalid backup module.');
+    return this.backupService.createModuleBackup(organizationId, moduleValue);
+  }
+
   async downloadBackup(actor: AuthenticatedUser, moduleValue: string) {
     const { organizationId } = await this.requireAdministrator(actor);
-    if (!['electricity', 'inventory', 'invoices'].includes(moduleValue)) {
+    if (!isBackupModuleKey(moduleValue)) {
       throw new BadRequestException('Invalid backup module.');
     }
     return this.backupService.downloadLatest(organizationId, moduleValue as BackupModuleKey);
@@ -684,7 +690,10 @@ export class DevelopmentService {
       },
       select: {
         organization: { select: { ownerId: true } },
-        roles: { select: { role: { select: { key: true } } } },
+        roles: {
+          where: { role: { OR: [{ organizationId }, { organizationId: null, isSystemRole: true }] } },
+          select: { role: { select: { key: true, organizationId: true } } },
+        },
       },
     });
     if (!membership) {
@@ -694,7 +703,8 @@ export class DevelopmentService {
     const isAdministrator =
       membership.organization.ownerId === administratorId ||
       membership.roles.some(({ role }) =>
-        ['ADMIN', 'SUPER_ADMIN'].includes(role.key.toUpperCase()),
+        ['ADMIN', 'SUPER_ADMIN'].includes(role.key.toUpperCase())
+        && (role.organizationId === organizationId || role.organizationId === null),
       );
     if (!isAdministrator) {
       throw new ForbiddenException(

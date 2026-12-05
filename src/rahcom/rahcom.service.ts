@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { Prisma } from '@prisma/client';
 import { BackupService } from '../core/backups/backups.service';
@@ -52,368 +52,6 @@ type RahcomAccess = {
 };
 
 const excludedIsfahanSystemCode = '065P63087';
-
-const initialIsfahanInvoiceHeaders = [
-  'شماره سند',
-  'تاریخ سند',
-  'شرح',
-  'کد سامانه/محور',
-  'مبلغ (ریال)',
-  'ذی‌نفع',
-  'شماره شبا/حساب',
-  'وضعیت پرداخت',
-  'پیگیری‌های گروه',
-  'تاریخ پیام',
-];
-const initialIsfahanInvoiceRows = [
-  [
-    '1430',
-    '',
-    'مراجعه به سامانه 586N13202',
-    '586N13202',
-    '',
-    '',
-    '',
-    'درخواست پرداخت؛ وضعیت نهایی نامشخص',
-    'شرح فاکتور در پیام بازارسال‌شده آمده؛ در ۲۷ آبان پرداخت درخواست و لینک شماره سند ارسال شد.',
-    '۲ و ۲۷ آبان',
-  ],
-  [
-    '1454',
-    '405/08/25',
-    'هزینه باربری؛ مناقصه 961w13201',
-    'مناقصه 961w13201',
-    '4000000',
-    '',
-    '260170000000221308469004',
-    'تأیید شد',
-    'درخواست تأیید در ۲۷ آبان؛ در ۳۰ آبان پاسخ «تأیید شد». عبارت «چنگانی» پیش از شماره آمده، اما نقش آن و اینکه شماره حساب است یا شبا صریح نیست.',
-    '۲۷ و ۳۰ آبان',
-  ],
-  [
-    '1455',
-    '405/08/23',
-    'هزینه بالابر جهت رفع خرابی محور کاشان',
-    '007w14009 / 071D13004 / 071n13005 / 007e13008',
-    '156000000',
-    'مهدی قاسمی',
-    '930190000000305911637002',
-    'اعلام‌شده در گروه',
-    'شروع و پایان تردد بالابر برای سند اعلام شد؛ سند دوباره در گروه ارسال شد.',
-    '۴ آذر',
-  ],
-  [
-    '1456',
-    '405/08/27',
-    'بارنامه ارسال انکر شابلون برای ۵ استان',
-    'بدون کد سامانه (طبق پیام)',
-    '16000000',
-    'امیرحسین رشیدی',
-    '95016000000000100242755',
-    'در انتظار پیگیری',
-    'درخواست پرداخت در ۱ آذر و درخواست واریز مجدد در ۱ آذر؛ درباره شبا درخواست اصلاح شد و فرستنده گفت صحیح است. در ۴ آذر گفته شد فاکتور این استان اعلام نشده است.',
-    '۲۷ آبان تا ۴ آذر',
-  ],
-  [
-    '1457',
-    '405/0825',
-    'هزینه بالابر جهت رفع خرابی و شستشوی پنل',
-    '',
-    '110500000',
-    'مهدی قاسمی',
-    '930190000000305911637003',
-    'اعلام‌شده در گروه',
-    'شروع و پایان تردد بالابر برای سند اعلام شد.',
-    '۴ آذر',
-  ],
-  [
-    '1458',
-    '405/09/03',
-    'هزینه بالابر؛ خرابی و بررسی سامانه‌های 586n/13201/13202/13203/13204',
-    '586n / 13201 / 13202 / 13203 / 13204',
-    '182000000',
-    'مهدی قاسمی',
-    '930190000000305911637001',
-    'اعلام‌شده در گروه',
-    'محور موته گلپایگان؛ شروع و پایان تردد بالابر برای سند اعلام شد.',
-    '۴ آذر',
-  ],
-  ['1422', '405/07/11', 'هزینه جرثقیل برای نصب دکل سامانه 009E13002', '009E13002', '180000000', 'محمد دانشمند', '120190000000333811110005', 'درخواست پرداخت', 'در گروه تأیید و پرداخت درخواست شده است.', '۲ آبان'],
-  ['1423', '405/07/11', 'هزینه جرثقیل برای نصب دکل سامانه 009E13002؛ تصویر سند اصلاح شد', '009E13002', '170000000', 'محمد دانشمند', '120190000000333811110005', 'درخواست پرداخت', 'برای سند ۱۴۲۳ درخواست تأیید و پرداخت شد؛ پیام اصلاحیه تصویر نیز ارسال شد.', '۲ آبان'],
-  ['1424', '405/07/11', 'هزینه حمل دکل 009E13002 با جرثقیل کفی', '009E13002', '50000000', 'محمد دانشمند', '120190000000333811110005', 'درخواست پرداخت', 'برای تأیید و پرداخت درخواست شده است.', '۲ آبان'],
-  ['1425', '405/07/19', 'باربری و تحویل تجهیز سامانه 007E13025', '007E13025', '7200000', 'چنگانی', '260170000000221308469004', 'پرداخت‌شده (با قرینه پیام)', 'برای پرداخت همراه ۱۴۲۹ درخواست شد؛ سپس در گروه گفته شد «این دو مورد پرداخت شد». انتساب پرداخت بر اساس همان رشته پیام است.', '۲ آبان'],
-  ['1426', '405/07/25', 'کرایه جرثقیل جهت نصب تجهیزات در سامانه 586N13204', '586N13204', '85000000', 'مصطفایی', '600160000000000148050339', 'درخواست پرداخت', 'پرداخت ۱۴۲۶ و ۱۴۲۷ درخواست شد و ثبت فاکتور در سامانه تأیید شد.', '۲ آبان'],
-  ['1427', '405/07/25', 'کرایه حمل تجهیزات به سامانه 586N13204', '586N13204', '25000000', 'اسفندیاری', '600180000000177023672051', 'درخواست پرداخت', 'پرداخت ۱۴۲۶ و ۱۴۲۷ درخواست شد و ثبت فاکتور در سامانه تأیید شد.', '۲ آبان'],
-  ['1428', '', 'نصب پنل دوم خورشید و روشنایی ۲۰۰ سامانه 586N13204', '586N13204', '', '', '', 'درخواست تأیید و پرداخت؛ وضعیت نهایی نامشخص', 'درخواست پرداخت همراه اسناد ۱۴۲۵ و ۱۴۲۹ مطرح شد؛ مبلغ در پیام‌های قابل مشاهده نیست.', '۲ آبان'],
-  [
-    '1429', '', 'هزینه بارنامه سامانه 586n13204', '586n13204', '', 'چنگانی',
-    '260170000000221308469004', 'پرداخت‌شده',
-    'پرداخت سندهای ۱۴۲۹ و ۱۴۲۵ درخواست شد و سپس گفته شد «این دو مورد پرداخت شد». مبلغ در پیام درج نشده است.', '۲ آبان',
-  ],
-  [
-    '1432', '', 'مراجعه به سامانه 062N13024', '062N13024', '', '', '',
-    'جزئیات مبلغ و پرداخت درج نشده', 'شرح فاکتور در پیام بازارسال‌شده آمده است.', '۲ آبان',
-  ],
-  [
-    '1434', '', 'مراجعه به سامانه 007W13029', '007W13029', '', '', '',
-    'جزئیات مبلغ و پرداخت درج نشده', 'شرح فاکتور در پیام بازارسال‌شده آمده است.', '۲ آبان',
-  ],
-  [
-    '1435', '', 'مراجعه به سامانه 007E13001', '007E13001', '', '', '',
-    'جزئیات مبلغ و پرداخت درج نشده', 'شرح فاکتور در پیام بازارسال‌شده آمده است.', '۲ آبان',
-  ],
-  [
-    '1436', '', 'مراجعه به سامانه 007E13005', '007E13005', '', '', '',
-    'درخواست پرداخت', 'شرح فاکتور در پیام بازارسال‌شده آمده است؛ در ۱۸ آبان صریحاً پرداخت سند درخواست و لینک شماره ارسال شد.', '۲ و ۱۸ آبان',
-  ],
-  [
-    '1437', '', 'مراجعه به سامانه 065E13015', '065E13015', '', '', '',
-    'درخواست پرداخت', 'شرح فاکتور در پیام بازارسال‌شده آمده است؛ در ۲۴ آبان پرداخت همراه سند ۱۴۳۹ درخواست شد. ارتباط مبلغ کلی ۲۰ میلیون تومانی با هر سند روشن نیست.', '۲ و ۲۴ آبان',
-  ],
-  [
-    '1438', '', 'مراجعه به سامانه 062S13015', '062S13015', '', '', '',
-    'جزئیات مبلغ و پرداخت درج نشده', 'شرح فاکتور در پیام بازارسال‌شده آمده است.', '۲ آبان',
-  ],
-  [
-    '1440', '', 'مراجعه به سامانه 007W13024', '007W13024', '', '', '',
-    'جزئیات مبلغ و پرداخت درج نشده', 'شرح فاکتور در پیام بازارسال‌شده آمده است.', '۲ آبان',
-  ],
-  [
-    '1441', '', 'مراجعه به سامانه 047N13002', '047N13002', '', '', '',
-    'جزئیات مبلغ و پرداخت درج نشده', 'شرح فاکتور در پیام بازارسال‌شده آمده است.', '۲ آبان',
-  ],
-  [
-    '1442', '405/07/27', 'کپی مدارک جهت وضعیت سامانه 656e13204', '656e13204', '',
-    'ناصر لطیفی', '470600241670006993450001', 'مبلغ نهایی نامشخص',
-    'مبلغ اولیه 2,200,000 ریال درج شد؛ درباره مبلغ سؤال شد و پاسخ «اصلاح شد» آمد، اما مبلغ اصلاح‌شده در پیام‌های قابل مشاهده نیست.',
-    '۲ آبان',
-  ],
-  [
-    '1443', '405/07/58', 'هزینه باربری انتقال تجهیزات سامانه‌های 051s13001 و 961w13002',
-    '051s13001 / 961w13002', '1000000', 'حسن‌پور', '240170000000337032267005',
-    'اعلام‌شده در گروه', 'تاریخ سند در پیام به‌شکل نامعتبر 405/07/58 درج شده؛ بدون اصلاح حدسی همان‌طور ثبت شد.', '۲ آبان',
-  ],
-  [
-    '1453', '405/08/21', 'رفع خرابی',
-    '062s13002 / 071e13010 / 62n13024 / 071e13030', '15600000', 'مهدی قاسمی',
-    '930190000000305911637001', 'اعلام‌شده در گروه',
-    'محور نایین؛ شروع و پایان تردد بالابر برای سند بازارسال شد.', '۲۱ آبان',
-  ],
-  [
-    '1452', '405/08/18', 'رفع خرابی سامانه‌های 009w13001/047s13005/047n13005',
-    '009w13001 / 047s13005 / 047n13005', '16250000', 'مهدی قاسمی',
-    '930190000000350911637001', 'اعلام‌شده در گروه',
-    'شروع و پایان تردد بالابر برای سند بازارسال شد.', '۱۸ آبان',
-  ],
-  [
-    '1451', '405/08/13', 'رفع خرابی سامانه 007e13025', '007e13025', '12350000',
-    'مهدی قاسمی', '930190000000350911637001', 'اعلام‌شده در گروه',
-    'پیام سند در گروه با علامت ✅ نمایش داده شد؛ شروع و پایان تردد بالابر اعلام شد.', '۱۳ آبان',
-  ],
-  [
-    '1446', '405/07/28', 'هزینه جرثقیل/بالابر برای حمل بتن و دکل روشنایی از انبار راهداری شاهین‌شهر به محور فولادشهر، نصب کابل برق پروژکتور هوایی',
-    '961w13202', '150000000', 'محمد دانشمند', '120190000000333811110005',
-    'تأیید شد؛ پرداخت درخواست شد',
-    'مستندات ۱۴۴۶/۱۴۴۷ ارسال شد؛ مبالغ توافقی و پیش از شروع با آقای بیرانوند هماهنگ شده بود. در ۱۲ آبان درخواست پرداخت شد و در ۱۳ آبان نیکتا گفت همه فاکتورهای ارسال‌شده را تأیید کرده است؛ مبلغ بالاتر از سقف ذکر شد.',
-    '۴ تا ۱۳ آبان',
-  ],
-  [
-    '1447', '405/07/28', 'هزینه بالابر خاور؛ مراجعه از فولادشهر به سامانه کنار لایبید و رفع خرابی روتر و دوربین',
-    '051s13004؛ محور 13005', '100000000', 'محمد دانشمند', '120190000000333811110005',
-    'تأیید شد؛ پرداخت درخواست شد',
-    'مستندات ۱۴۴۶/۱۴۴۷ ارسال شد؛ مبالغ توافقی و پیش از شروع با آقای بیرانوند هماهنگ شده بود. در ۱۲ آبان درخواست پرداخت شد و در ۱۳ آبان نیکتا گفت همه فاکتورهای ارسال‌شده را تأیید کرده است؛ مبلغ بالاتر از سقف ذکر شد.',
-    '۴ تا ۱۳ آبان',
-  ],
-  [
-    '1448', '405/08/04', 'رفع خرابی، تعویض و نظافت دوربین و تنظیم پروژکتورها؛ تحویل به آقای معصومی',
-    '047n13002؛ محور 13005', '', '', '', 'جزئیات مبلغ و پرداخت درج نشده',
-    'شروع و پایان بالابر برای محور خمین در ۴ آبان اعلام شد.', '۴ و ۵ آبان',
-  ],
-  [
-    '1449', '405/08/10', 'هزینه بالابر جهت رفع خرابی سامانه‌های 062n13004 و 062s13002',
-    '062n13004 / 062s13002', '71500000', 'مهدی قاسمی', '9301900000003059116337001',
-    'اعلام‌شده در گروه', 'شروع و پایان تردد بالابر برای ۱۰ آبان اعلام شد.', '۱۰ آبان',
-  ],
-  [
-    '1431', '', 'مراجعه به سامانه 062N13020', '062N13020', '', '', '',
-    'جزئیات پرداخت نامشخص', 'شرح فاکتور در پیام بازارسال‌شده آمده است؛ لینک شماره سند نیز در ۲۰ آبان ارسال شد.', '۲ و ۲۰ آبان',
-  ],
-  [
-    '1403', '', 'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.', '', '', '', '',
-    'وضعیت پرداخت نامشخص',
-    'در ۲۰ و ۲۳ آبان درخواست پرداخت شد؛ سپس «قبلاً پرداخت شده» گفته شد، اما فرستنده گفت رسید واریزی ندارد.',
-    '۲۰ و ۲۳ آبان',
-  ],
-  [
-    '1433', '', 'مراجعه به سامانه 051S13001', '051S13001', '', '', '',
-    'جزئیات پرداخت نامشخص', 'شرح فاکتور در پیام بازارسال‌شده آمده؛ در ۲۱ آبان لینک شماره سند و پیام «ممنون» دیده شد.', '۲ و ۲۱ آبان',
-  ],
-  [
-    '1401', '', 'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.', '', '', '', '',
-    'درخواست پرداخت', 'درخواست پرداخت همراه اسناد ۱۴۴۴، ۱۴۴۵ و ۱۴۵۰؛ لینک شماره سند فرستاده شد.', '۲۳ آبان',
-  ],
-  [
-    '1444', '405/08/03', 'هزینه باربری جهت تحویل مدارک سامانه 063D13010', '063D13010', '',
-    'چنگانی', '6037997540870863', 'درخواست پرداخت؛ برای ثبت تأیید شد',
-    'در ۳ آبان درباره ثبت فاکتور به نام های‌وب سؤال شد؛ پاسخ داده شد فاکتورها باید به نام رهکام باشند و اگر اشتباه صادر شده اصلاح شود. در ۲۳ آبان پرداخت درخواست شد و در ۲۵ آبان تأیید برای ثبت با ✅ اعلام شد.',
-    '۳، ۲۳ و ۲۵ آبان',
-  ],
-  [
-    '1445', '', 'هزینه کپی جهت صورت‌وضعیت سامانه توسعه', '961w13202', '5280000',
-    'چنگانی', '260170000000221308469004', 'درخواست پرداخت',
-    'در ۳ آبان پیام سند با ✅ نمایش داده شد؛ در ۲۳ آبان پرداخت همراه اسناد ۱۴۰۱، ۱۴۴۴ و ۱۴۵۰ درخواست شد و لینک شماره سند ارسال شد.',
-    '۳ و ۲۳ آبان',
-  ],
-  [
-    '1450', '405/08/12', 'هزینه باربری ارسال تجهیزات جهت سامانه 062n13024', '062n13024',
-    '700000', 'چنگانی', '6037997540870863', 'درخواست پرداخت',
-    'در ۱۲ آبان شماره سند ارسال شد؛ در ۲۳ آبان پرداخت آن همراه اسناد ۱۴۰۱، ۱۴۴۴ و ۱۴۴۵ درخواست شد.',
-    '۱۲ و ۲۳ آبان',
-  ],
-  [
-    '1439', '', 'مراجعه به سامانه 062N13013', '062N13013', '', '', '',
-    'درخواست پرداخت', 'شرح فاکتور در پیام بازارسال‌شده آمده است؛ در ۲۴ آبان پرداخت همراه سند ۱۴۳۷ درخواست و لینک‌ها ارسال شد. ارتباط مبلغ کلی ۲۰ میلیون تومانی با هر سند روشن نیست.',
-    '۲ و ۲۴ آبان',
-  ],
-  [
-    '1394', '', 'بابت نصب پنل خورشیدی سامانه 586N13202', '586N13202', '', '', '',
-    'درخواست پرداخت؛ تأیید نامشخص',
-    'گفته شد مدت زیادی بدهکارند؛ لینک فاکتور ارسال شد و پیام با ✅ واکنش گرفت. در همان روز درخواست کلی فاکتور ۱۵ میلیون تومانی نیز مطرح شد، اما مبلغ این سند جداگانه نیامده است.',
-    '۲۵ آبان',
-  ],
-  [
-    '1392',
-    '',
-    'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.',
-    '',
-    '',
-    '',
-    '',
-    'درخواست پرداخت',
-    'همراه اسناد ۱۴۱۰، ۱۴۱۳ و ۱۴۱۵ برای پرداخت درخواست شد؛ سپس اصلاحیه ثبت شماره شبا اعلام شد.',
-    '۳۰ آبان تا ۱ آذر',
-  ],
-  [
-    '1410',
-    '',
-    'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.',
-    '',
-    '',
-    '',
-    '',
-    'پرداخت‌شده',
-    'در گروه صریحاً «۱۴۱۰ پرداخت شده» اعلام شد.',
-    '۱ آذر',
-  ],
-  [
-    '1413',
-    '',
-    'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.',
-    '',
-    '',
-    '',
-    '',
-    'درخواست پرداخت',
-    'همراه اسناد ۱۳۹۲، ۱۴۱۰ و ۱۴۱۵ برای پرداخت درخواست شد.',
-    '۳۰ آبان تا ۱ آذر',
-  ],
-  [
-    '1415',
-    '',
-    'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.',
-    '',
-    '',
-    '',
-    '',
-    'درخواست پرداخت',
-    'همراه اسناد ۱۳۹۲، ۱۴۱۰ و ۱۴۱۳ برای پرداخت درخواست شد.',
-    '۳۰ آبان تا ۱ آذر',
-  ],
-  [
-    '1393',
-    '',
-    'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.',
-    '',
-    '',
-    '',
-    '',
-    'درخواست واریز',
-    'درخواست واریز همراه اسناد ۱۳۸۵ و ۱۴۵۶؛ شماره سند دوباره در گروه فرستاده شد.',
-    '۱ آذر',
-  ],
-  [
-    '1385',
-    '',
-    'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.',
-    '',
-    '',
-    '',
-    '',
-    'درخواست واریز',
-    'درخواست واریز همراه اسناد ۱۳۹۳ و ۱۴۵۶؛ شماره سند دوباره در گروه فرستاده شد.',
-    '۱ آذر',
-  ],
-  [
-    '1416',
-    '',
-    'شرح و مبلغ در پیام‌های قابل مشاهده درج نشده است.',
-    '',
-    '',
-    '',
-    '',
-    'درخواست پرداخت',
-    'پس از درخواست فاکتور ۱۰ میلیون تومانی، پرداخت سند ۱۴۱۶ درخواست شد؛ ارتباط مبلغ با این سند در پیام روشن نیست.',
-    '۳ و ۴ آذر',
-  ],
-  [
-    '',
-    '',
-    'یادداشت کلی گروه',
-    '',
-    '',
-    '',
-    '',
-    '',
-    'درخواست‌های کلی اعلام فاکتور ۳۰ و ۲۰ میلیون تومانی در گروه هست؛ پیام‌ها ارتباط قطعی این مبلغ‌ها را با شماره سند مشخص نمی‌کنند.',
-    '۳۰ آبان و ۱ آذر',
-  ],
-  [
-    '1376',
-    '405/02/04',
-    '\u062e\u062f\u0645\u0627\u062a \u062c\u0631\u062b\u0642\u06cc\u0644\u061b \u0645\u0631\u0627\u062c\u0639\u0647 \u0628\u0647 \u0633\u0627\u0645\u0627\u0646\u0647 065E13001',
-    '065E13001',
-    '80000000',
-    '\u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc',
-    '',
-    '\u062f\u0631\u062e\u0648\u0627\u0633\u062a \u062a\u0623\u06cc\u06cc\u062f \u0648 \u067e\u0631\u062f\u0627\u062e\u062a\u061b \u0646\u062a\u06cc\u062c\u0647 \u0646\u0647\u0627\u06cc\u06cc \u0645\u0634\u062e\u0635 \u0646\u06cc\u0633\u062a',
-    '\u0631\u0642\u0645 \u062f\u0633\u062a\u200c\u0646\u0648\u06cc\u0633 \u0633\u0646\u062f 1376 \u0627\u0633\u062a\u061b \u0634\u0645\u0627\u0631\u0647 \u0686\u0627\u067e\u06cc \u0641\u0631\u0645 1822 \u0648 \u0646\u0627\u0645 \u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc \u062f\u0631 \u062e\u0648\u062f \u0641\u0627\u06a9\u062a\u0648\u0631 \u062f\u06cc\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.',
-    '',
-  ],
-  [
-    '1377',
-    '405/02/08',
-    '\u06a9\u0631\u0627\u06cc\u0647 \u062c\u0631\u062b\u0642\u06cc\u0644 \u0628\u0631\u0627\u06cc \u0646\u0635\u0628 \u067e\u0646\u0644 \u062e\u0648\u0631\u0634\u06cc\u062f\u06cc',
-    '586N13204',
-    '160000000',
-    '\u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc',
-    '',
-    '\u0648\u0636\u0639\u06cc\u062a \u067e\u0631\u062f\u0627\u062e\u062a \u0645\u0634\u062e\u0635 \u0646\u06cc\u0633\u062a',
-    '\u0631\u0642\u0645 \u062f\u0633\u062a\u200c\u0646\u0648\u06cc\u0633 \u0633\u0646\u062f 1377 \u0627\u0633\u062a\u061b \u0634\u0645\u0627\u0631\u0647 \u0686\u0627\u067e\u06cc \u0641\u0631\u0645 1823 \u0648 \u0646\u0627\u0645 \u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc \u062f\u0631 \u062e\u0648\u062f \u0641\u0627\u06a9\u062a\u0648\u0631 \u062f\u06cc\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.',
-    '',
-  ],
-  [
-    '1378',
-    '405/02/08',
-    '\u0646\u0635\u0628 \u062a\u062c\u0647\u06cc\u0632\u0627\u062a \u0633\u0627\u0645\u0627\u0646\u0647 586N13203',
-    '586N13203',
-    '90000000',
-    '\u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc',
-    '',
-    '\u0648\u0636\u0639\u06cc\u062a \u067e\u0631\u062f\u0627\u062e\u062a \u0645\u0634\u062e\u0635 \u0646\u06cc\u0633\u062a',
-    '\u0631\u0642\u0645 \u062f\u0633\u062a\u200c\u0646\u0648\u06cc\u0633 \u0633\u0646\u062f 1378 \u0627\u0633\u062a\u061b \u0634\u0645\u0627\u0631\u0647 \u0686\u0627\u067e\u06cc \u0641\u0631\u0645 1824 \u0648 \u0646\u0627\u0645 \u0645\u062d\u0645\u062f \u06a9\u0628\u06cc\u0631\u06cc \u062f\u0631 \u062e\u0648\u062f \u0641\u0627\u06a9\u062a\u0648\u0631 \u062f\u06cc\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.',
-    '',
-  ],
-];
 
 function normalizeInvoiceDocumentDate(value: string) {
   const normalized = value.trim().replace(/[\u06f0-\u06f9\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) >= 0x06f0 ? digit.charCodeAt(0) - 0x06f0 : digit.charCodeAt(0) - 0x0660));
@@ -578,6 +216,7 @@ function hasMixedBillSystemFamilies(value: string): boolean {
   );
   return families.size > 1;
 }
+
 
 @Injectable()
 export class RahcomService {
@@ -818,6 +457,7 @@ export class RahcomService {
       update: { headers: body.headers, rows: body.rows, updatedById: user.id },
       select: { updatedAt: true },
     });
+    await this.backupService.syncAutomatically(access.organizationId, 'sites');
     return { saved: true, province, updatedAt: saved.updatedAt };
   }
   async listMissions(user: AuthenticatedUser, requestedProvince?: string) {
@@ -883,6 +523,7 @@ export class RahcomService {
         select: { updatedAt: true },
       });
     });
+    await this.backupService.syncAutomatically(access.organizationId, 'missions');
     return { saved: true, province, rowCount: missionRows.length, updatedAt: saved.updatedAt };
   }
   async getMissionDefaults(user: AuthenticatedUser, requestedProvince?: string) {
@@ -898,12 +539,14 @@ export class RahcomService {
     const access = await this.authorize(user, true);
     const province = this.scopedProvince(access, body.province);
     if (!province) throw new BadRequestException('Select a single province to save mission defaults.');
-    return this.prisma.rahcomMissionDefaults.upsert({
+    const saved = await this.prisma.rahcomMissionDefaults.upsert({
       where: { organizationId_province: { organizationId: access.organizationId, province } },
       create: { organizationId: access.organizationId, province, requestType: body.requestType.trim(), provincialManager: body.provincialManager.trim(), missionField: body.missionField.trim(), provincialOfficeSupervisor: body.provincialOfficeSupervisor.trim(), provincialOperationsExpert: body.provincialOperationsExpert.trim(), updatedById: user.id },
       update: { requestType: body.requestType.trim(), provincialManager: body.provincialManager.trim(), missionField: body.missionField.trim(), provincialOfficeSupervisor: body.provincialOfficeSupervisor.trim(), provincialOperationsExpert: body.provincialOperationsExpert.trim(), updatedById: user.id },
       select: { province: true, requestType: true, provincialManager: true, missionField: true, provincialOfficeSupervisor: true, provincialOperationsExpert: true, updatedAt: true },
     });
+    await this.backupService.syncAutomatically(access.organizationId, 'missions');
+    return saved;
   }
   async getRahcomAccess(user: AuthenticatedUser) {
     const access = await this.authorize(user, false, true);
@@ -1206,139 +849,27 @@ export class RahcomService {
   async getInvoices(user: AuthenticatedUser, requestedProvince?: string) {
     const access = await this.authorize(user);
     const province = this.scopedProvince(access, requestedProvince);
-    if (!province)
+    if (!province) {
       throw new BadRequestException('Select a single province to read invoices.');
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: access.organizationId },
-      select: { slug: true },
-    });
-    const invoiceSeedOrganizationSlug =
-      process.env.RAHCOM_INVOICE_SEED_ORGANIZATION_SLUG?.trim() || 'rahyar';
-    const seedIsfahanInvoices =
-      province === 'isfahan' && organization?.slug === invoiceSeedOrganizationSlug;
-    const list = await this.prisma.rahcomInvoiceList.upsert({
-      where: { organizationId_province: { organizationId: access.organizationId, province } },
-      create: {
-        organizationId: access.organizationId,
-        province,
-        headers: seedIsfahanInvoices ? initialIsfahanInvoiceHeaders : [],
-        rows: seedIsfahanInvoices ? initialIsfahanInvoiceRows : [],
-        updatedById: user.id,
+    }
+
+    const list = await this.prisma.rahcomInvoiceList.findUnique({
+      where: {
+        organizationId_province: {
+          organizationId: access.organizationId,
+          province,
+        },
       },
-      update: {},
       select: { headers: true, rows: true, updatedAt: true },
     });
-    const headers = jsonArray(list.headers).map(cellText);
-    let rows = jsonRows(list.rows).map((row) => row.map(cellText));
-    let updatedAt = list.updatedAt;
-    if (seedIsfahanInvoices) {
-      const kabiriRows = initialIsfahanInvoiceRows.slice(-3);
-      const kabiriByNumber = new Map(kabiriRows.map((row) => [row[0], row]));
-      const existingNumbers = new Set<string>();
-      let rowsChanged = false;
-      rows = rows.map((row) => {
-        const authoritativeRow = kabiriByNumber.get(row[0]);
-        if (!authoritativeRow) return row;
-        existingNumbers.add(row[0]);
-        if (JSON.stringify(row) === JSON.stringify(authoritativeRow)) return row;
-        rowsChanged = true;
-        return authoritativeRow;
-      });
-      const missingRows = kabiriRows.filter((row) => !existingNumbers.has(row[0]));
-      if (missingRows.length > 0) {
-        rows.push(...missingRows);
-        rowsChanged = true;
-      }
-      if (rowsChanged) {
-        await this.prisma.rahcomInvoiceList.update({
-          where: { organizationId_province: { organizationId: access.organizationId, province } },
-          data: { rows, updatedById: user.id },
-        });
-      }
-      const attachments = [
-        { invoiceNumber: '1376', originalName: '1376_invoice_Mohammad_Kabiri.jpg', size: 205533 },
-        { invoiceNumber: '1377', originalName: '1377_invoice_Mohammad_Kabiri.jpg', size: 213808 },
-        { invoiceNumber: '1378', originalName: '1378_invoice_Mohammad_Kabiri.jpg', size: 191231 },
-        { invoiceNumber: '1381', originalName: '1381_invoice_01270b51-d6d3-49c6-ae02-46b1921e3708.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1429', originalName: '1429_invoice_0c552a80-fc74-4b7d-89e2-20d06783e9a6.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1348', originalName: '1348_invoice_0f4489cd-1be7-4250-8b94-0101bfac5e04.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1389', originalName: '1389_invoice_1c93c80f-4602-4f91-bd02-63577eac37bd.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1352', originalName: '1352_invoice_40a6012d-5f25-483b-8d24-c35a7b466fe0.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1362', originalName: '1362_invoice_7433fb43-ee02-4ffa-bd26-544084ece337.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1363', originalName: '1363_invoice_7bbda0fc-970f-47f2-b8e5-7b6ec2d91d9d.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1363', originalName: '1363_invoice_page2_bc006226-9728-482d-967a-d6788f47e72c.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1369', originalName: '1369_invoice_8e050db2-5e6f-4be0-91fa-4702a3391869.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1367', originalName: '1367_invoice_c34fa363-2a32-48d8-808c-a42ac6d7e5f0.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1380', originalName: '1380_invoice_f19b7f36-c6eb-4c91-a331-d104130c5bd6.jpg', category: 'INVOICE' },
-        { invoiceNumber: '1350', originalName: '1350_payment_receipt_11c44e1f-31c8-4e0b-91ef-4179d57daaab.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1381', originalName: '1381_payment_receipt_121a1b80-2724-4c95-8470-db2f68901cac.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1357', originalName: '1357_payment_receipt_1cf90477-8fa8-46a7-ba80-e9b6b6c028f3.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1318', originalName: '1318_payment_receipt_24a22fac-ebdb-447a-bcde-210f0e06d4ee.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1426', originalName: '1426_payment_receipt_27527ebc-b82d-40d7-a718-e82bf9e10dfc.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1364', originalName: '1364_payment_receipt_3c965fcf-ba4d-470e-b138-b3c925e9ea5e.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1353', originalName: '1353_payment_receipt_3d93f95d-eec9-4b7f-859c-0f44c661e5cd.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1355', originalName: '1355_payment_receipt_4355b1be-5f58-49c9-9d14-77fe1cdc5b77.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1356', originalName: '1356_payment_receipt_01_5b4d1caa-a236-4dbf-a210-b7eeda092d82.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1351', originalName: '1351_payment_receipt_5becb108-aac6-41fc-b30e-e6875563375f.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1356', originalName: '1356_payment_receipt_02_6205f5fd-6ec5-46d5-b66b-81f19eab399f.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1362', originalName: '1362_payment_receipt_6c1ff657-c1a0-4e72-adbe-c6d130e1f2e7.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1348', originalName: '1348_payment_receipt_76263e89-58e8-444f-b89c-66e72e076019.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1359', originalName: '1359_payment_receipt_822f3cca-bb6e-4079-850c-e4bd05758224.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1363', originalName: '1363_payment_receipt_aaf0eb11-1365-43fe-9c46-24bcbee5d1fd.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1177', originalName: '1177_payment_receipt_af544aec-55e1-47d4-8143-8370995a74e2.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1360', originalName: '1360_payment_receipt_cb91af86-96a3-4d22-92be-ae3482c74ce1.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1337', originalName: '1337_payment_receipt_ccebf733-83cc-4cbb-8cce-7159ad916b0b.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1330', originalName: '1330_payment_receipt_fd572b37-d331-481d-90f4-0b3232120da7.jpg', category: 'PAYMENT_RECEIPT' },
-        { invoiceNumber: '1361', originalName: '1361_payment_receipt_f17ab435-5073-4ce7-801d-74bf514684e4.jpg', category: 'PAYMENT_RECEIPT' },
-      ];
-      for (const attachment of attachments) {
-        const storagePath = path.posix.join('ESF', 'Invoices', attachment.originalName);
-        let attachmentSize: number;
-        try {
-          attachmentSize = (await stat(this.invoiceAttachmentAbsolutePath(storagePath))).size;
-        } catch {
-          continue;
-        }
-        const existingAttachment = await this.prisma.rahcomInvoiceAttachment.findFirst({
-          where: {
-            organizationId: access.organizationId,
-            province,
-            invoiceNumber: attachment.invoiceNumber,
-            originalName: attachment.originalName,
-          },
-          select: { id: true },
-        });
-        if (existingAttachment) continue;
-        await this.prisma.rahcomInvoiceAttachment.create({
-          data: {
-            organizationId: access.organizationId,
-            province,
-            invoiceNumber: attachment.invoiceNumber,
-            category: attachment.category ?? 'INVOICE',
-            originalName: attachment.originalName,
-            mimeType: 'image/jpeg',
-            size: attachmentSize,
-            storagePath,
-            createdById: user.id,
-          },
-        });
-      }
-    }
-    const normalizedRows = normalizeInvoiceDocumentDates(headers, rows);
-    if (JSON.stringify(normalizedRows) !== JSON.stringify(rows)) {
-      const saved = await this.prisma.rahcomInvoiceList.update({
-        where: { organizationId_province: { organizationId: access.organizationId, province } },
-        data: { rows: normalizedRows, updatedById: user.id },
-        select: { updatedAt: true },
-      });
-      rows = normalizedRows;
-      updatedAt = saved.updatedAt;
-      await this.backupService.syncAutomatically(access.organizationId, 'invoices');
-    }
+
+    const headers = list ? jsonArray(list.headers).map(cellText) : [];
+    const rows = list ? jsonRows(list.rows).map((row) => row.map(cellText)) : [];
+
     return {
       headers,
-      rows,
-      updatedAt,
+      rows: normalizeInvoiceDocumentDates(headers, rows),
+      updatedAt: list?.updatedAt ?? null,
     };
   }
   async replaceInvoices(user: AuthenticatedUser, body: ReplaceRahcomInvoiceListDto) {
@@ -3082,6 +2613,7 @@ export class RahcomService {
         return created;
       });
       await this.backupService.syncAutomatically(organizationId, 'electricity');
+      await this.backupService.syncAutomatically(organizationId, 'systems');
       return created;
     } catch (error) {
       if (
@@ -3391,6 +2923,7 @@ export class RahcomService {
       throw error;
     }
     await this.backupService.syncAutomatically(organizationId, 'electricity');
+    await this.backupService.syncAutomatically(organizationId, 'systems');
     return { imported: rows.length };
   }
   async updateSystem(
@@ -3591,6 +3124,7 @@ export class RahcomService {
         });
       });
       await this.backupService.syncAutomatically(organizationId, 'electricity');
+      await this.backupService.syncAutomatically(organizationId, 'systems');
       return updatedSystem;
     } catch (error) {
       if (
@@ -3634,6 +3168,7 @@ export class RahcomService {
     });
     if (!result.count) throw new NotFoundException('System not found.');
     await this.backupService.syncAutomatically(organizationId, 'electricity');
+    await this.backupService.syncAutomatically(organizationId, 'systems');
     return { deleted: true };
   }
   async deleteSystems(
@@ -3668,7 +3203,10 @@ export class RahcomService {
           : { id: { in: ids } }),
       },
     });
-    if (result.count) await this.backupService.syncAutomatically(organizationId, 'electricity');
+    if (result.count) {
+      await this.backupService.syncAutomatically(organizationId, 'electricity');
+      await this.backupService.syncAutomatically(organizationId, 'systems');
+    }
     return { deleted: result.count };
   }
   async listActivities(

@@ -38,13 +38,18 @@ const provinces = [
 
 const isfahanAccounts = [
   { username: 'h.mehzadimanesh', firstName: 'حسین', lastName: 'مهزادی منش' },
-  { username: 'K_beiranvand', firstName: 'کیانوش', lastName: 'بیرانوند' },
+  { username: 'k.beiranvand', previousUsername: 'K_beiranvand', email: 'k_beiranvand@test.rahyar.local', password: 'k.beiranvand', firstName: 'کیانوش', lastName: 'بیرانوند' },
   { username: 'a.changani', firstName: 'علی', lastName: 'چنگانی' },
 ] as const;
 
 export async function seedSettings(
   ctx: TestDataContext,
 ): Promise<TestDataCounts> {
+  await ctx.db.organization.update({
+    where: { id: ctx.organizationId },
+    data: { name: 'های وب' },
+  });
+
   let isfahanBranchId: string | null = null;
   for (const [provinceId, name] of provinces) {
     const branchCode = `DEMO-PROVINCE-${provinceId.toUpperCase()}`;
@@ -84,10 +89,12 @@ export async function seedSettings(
   }
 
   for (const account of isfahanAccounts) {
-    const email = `${account.username.toLowerCase()}@test.rahyar.local`;
+    const email = 'email' in account ? account.email : `${account.username.toLowerCase()}@test.rahyar.local`;
     const existing = await ctx.db.user.findUnique({
       where: { username: account.username },
-    });
+    }) ?? ('previousUsername' in account
+      ? await ctx.db.user.findUnique({ where: { username: account.previousUsername } })
+      : null);
     if (existing && existing.email !== email) {
       throw new ConflictException(
         `Cannot create Isfahan account ${account.username}: the username is already in use.`,
@@ -98,10 +105,12 @@ export async function seedSettings(
       ? await ctx.db.user.update({
           where: { id: existing.id },
           data: {
+            username: account.username,
             email,
             firstName: account.firstName,
             lastName: account.lastName,
             status: 'ACTIVE',
+            ...('password' in account ? { passwordHash: await bcrypt.hash(account.password, 12) } : {}),
           },
         })
       : await ctx.db.user.create({
@@ -110,7 +119,7 @@ export async function seedSettings(
             email,
             firstName: account.firstName,
             lastName: account.lastName,
-            passwordHash: await bcrypt.hash(account.username, 12),
+            passwordHash: await bcrypt.hash('password' in account ? account.password : account.username, 12),
             status: 'ACTIVE',
           },
         });

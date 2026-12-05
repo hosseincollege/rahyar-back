@@ -8,11 +8,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { getRahyarBackupDirectory } from '../storage/runtime-paths';
 
 const gzipAsync = promisify(gzip);
-export const BACKUP_MODULE_KEYS = ['electricity', 'inventory', 'invoices'] as const;
+export const BACKUP_MODULE_KEYS = ['electricity', 'inventory', 'invoices', 'sites', 'missions', 'systems'] as const;
 export type BackupModuleKey = (typeof BACKUP_MODULE_KEYS)[number];
+export const isBackupModuleKey = (value: string): value is BackupModuleKey =>
+  (BACKUP_MODULE_KEYS as readonly string[]).includes(value);
 export type BackupMode = 'automatic' | 'manual';
 
-const moduleNames: Record<BackupModuleKey, string> = {
+const moduleNames: Partial<Record<BackupModuleKey, string>> = {
   electricity: 'برق',
   inventory: 'انبار',
   invoices: 'فاکتورها',
@@ -88,12 +90,12 @@ export class BackupService {
           stat(filePath),
           readFile(this.statusPath(organizationId, moduleKey), 'utf8').then((text) => JSON.parse(text) as { lastError?: string | null }).catch((): { lastError?: string | null } => ({})),
         ]);
-        return { moduleKey, title: moduleNames[moduleKey], savedAt: metadata.createdAt ?? file.mtime.toISOString(), sizeBytes: file.size, recordCounts: metadata.recordCounts ?? null, lastError: status.lastError ?? null };
+        return { moduleKey, title: moduleNames[moduleKey] ?? moduleKey, savedAt: metadata.createdAt ?? file.mtime.toISOString(), sizeBytes: file.size, recordCounts: metadata.recordCounts ?? null, lastError: status.lastError ?? null };
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
           let lastError: string | null = null;
           try { lastError = (JSON.parse(await readFile(this.statusPath(organizationId, moduleKey), 'utf8')) as { lastError?: string | null }).lastError ?? null; } catch { /* No prior backup status. */ }
-          return { moduleKey, title: moduleNames[moduleKey], savedAt: null, sizeBytes: null, recordCounts: null, lastError };
+          return { moduleKey, title: moduleNames[moduleKey] ?? moduleKey, savedAt: null, sizeBytes: null, recordCounts: null, lastError };
         }
         throw error;
       }
@@ -112,6 +114,10 @@ export class BackupService {
   async createManualBackup(organizationId: string) {
     for (const moduleKey of BACKUP_MODULE_KEYS) await this.snapshot(organizationId, moduleKey, true);
     return this.getOverview(organizationId);
+  }
+
+  async createModuleBackup(organizationId: string, moduleKey: BackupModuleKey) {
+    return this.snapshot(organizationId, moduleKey, true);
   }
 
   async downloadLatest(organizationId: string, moduleKey: BackupModuleKey) {
@@ -173,6 +179,24 @@ export class BackupService {
         this.prisma.rahcomInventoryRequest.findMany({ where: { organizationId }, orderBy: [{ province: 'asc' }, { referenceNumber: 'asc' }] }),
       ]);
       return { entries, requests };
+    }
+
+    if (moduleKey === 'sites') {
+      const sites = await this.prisma.rahcomSitesList.findMany({ where: { organizationId }, orderBy: { province: 'asc' } });
+      return { sites };
+    }
+
+    if (moduleKey === 'missions') {
+      const [missions, defaults] = await Promise.all([
+        this.prisma.rahcomMissionList.findMany({ where: { organizationId }, orderBy: { province: 'asc' } }),
+        this.prisma.rahcomMissionDefaults.findMany({ where: { organizationId }, orderBy: { province: 'asc' } }),
+      ]);
+      return { missions, defaults };
+    }
+
+    if (moduleKey === 'systems') {
+      const systems = await this.prisma.rahcomSystem.findMany({ where: { organizationId }, orderBy: [{ province: 'asc' }, { systemCode: 'asc' }] });
+      return { systems };
     }
 
     const [invoiceLists, attachments] = await Promise.all([

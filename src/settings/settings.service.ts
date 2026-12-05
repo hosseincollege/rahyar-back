@@ -33,6 +33,26 @@ import { ORGANIZATION_ACCENT_COLORS } from './appearance-palette.backup';
 
 const VISITOR_TIME_ZONE = 'Asia/Tehran';
 
+function prioritizeOrganizationRoles<
+  T extends Pick<Role, 'key' | 'organizationId'>,
+>(
+  roles: T[],
+  organizationId: string,
+): T[] {
+  const preferred = new Map<string, T>();
+  for (const role of roles) {
+    const current = preferred.get(role.key);
+    if (
+      !current ||
+      (role.organizationId === organizationId &&
+        current.organizationId !== organizationId)
+    ) {
+      preferred.set(role.key, role);
+    }
+  }
+  return [...preferred.values()];
+}
+
 type SaveUserInput = {
   id?: string;
   nationalId?: string | null;
@@ -1101,24 +1121,30 @@ export class SettingsService {
     assignablePermissionKeys: Set<string> = new Set(),
     canAssignAllRoles = false,
   ) {
-    const roles = await this.prisma.role.findMany({
-      where: {
-        OR: [{ organizationId }, { isSystemRole: true }],
-      },
-      include: {
-        permissions: {
-          include: {
-            permission: true,
+    const roles = prioritizeOrganizationRoles(
+      await this.prisma.role.findMany({
+        where: {
+          OR: [
+            { organizationId },
+            { organizationId: null, isSystemRole: true },
+          ],
+        },
+        include: {
+          permissions: {
+            include: {
+              permission: true,
+            },
+          },
+          _count: {
+            select: {
+              members: true,
+            },
           },
         },
-        _count: {
-          select: {
-            members: true,
-          },
-        },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+        orderBy: { createdAt: 'asc' },
+      }),
+      organizationId,
+    );
 
     return roles.map((role) => ({
       id: role.id,
@@ -1565,11 +1591,17 @@ export class SettingsService {
       }
 
       // دریافت نقش‌های معتبر سازمان
-      const orgRoles = await tx.role.findMany({
-        where: {
-          OR: [{ organizationId }, { isSystemRole: true }],
-        },
-      });
+      const orgRoles = prioritizeOrganizationRoles(
+        await tx.role.findMany({
+          where: {
+            OR: [
+              { organizationId },
+              { organizationId: null, isSystemRole: true },
+            ],
+          },
+        }),
+        organizationId,
+      );
 
       let newUsersInRequest = 0;
       for (const item of parsedUsers) {

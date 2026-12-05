@@ -96,6 +96,11 @@ export class DevelopmentController {
     return this.developmentService.createBackup(user);
   }
 
+  @Post('backups/:moduleKey/create')
+  createModuleBackup(@CurrentUser() user: AuthenticatedUser, @Param('moduleKey') moduleKey: string) {
+    return this.developmentService.createModuleBackup(user, moduleKey);
+  }
+
   @Get('backups/:moduleKey/download')
   @Header('Content-Type', 'application/gzip')
   @Header('Content-Disposition', 'attachment; filename="rahyar-backup.json.gz"')
